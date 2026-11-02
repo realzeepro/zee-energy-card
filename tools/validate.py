@@ -2,7 +2,7 @@
 """Check public export structure, references, metadata and common secret patterns."""
 import json,pathlib,re,struct,sys
 root=pathlib.Path(__file__).resolve().parents[1];errors=[]
-config=json.loads((root/'dashboard/zee-energy-dashboard.yaml').read_text())
+config=json.loads((root/'dashboard/zee-energy-dashboard.yaml').read_text(encoding='utf-8'))
 patterns={
  'embedded image payload':r'data:image/[^;]+;base64,',
  'hardware address':r'(?i)\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b|\b0x[0-9a-f]{16}\b',
@@ -16,7 +16,7 @@ patterns={
 files=[p for p in root.rglob('*') if p.is_file() and '.git' not in p.relative_to(root).parts]
 for f in files:
  if f.suffix.lower() in ['.js','.yaml','.json','.md','.svg']:
-  text=f.read_text()
+  text=f.read_text(encoding='utf-8')
   for label,pat in patterns.items():
    if re.search(pat,text):errors.append(f'{f.relative_to(root)}: possible {label} (review privately)')
   for rel in re.findall(r'/local/([a-zA-Z0-9_./-]+\.(?:png|svg|jpe?g|webp|json|js))',text):
