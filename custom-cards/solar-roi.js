@@ -29,6 +29,10 @@ const localDate = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+const localTime = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 const nextMonth = (iso) => {
   const d = iso ? new Date(iso + "T12:00:00") : new Date();
   d.setMonth(d.getMonth() + 1);
@@ -234,14 +238,16 @@ class ZeeBillEntry extends SavingsCard {
     this._pendingEdit = null;
     const start = edit?.start || last?.end || "";
     const end = edit?.end || localDate();
+    const endTime = edit ? (edit.endTime || "") : localTime();
     const month = edit?.month || nextMonth(start);
     const tariff = edit?.tariff || "Unprotected";
     this.shell(`<section class="panel">
       <div class="head"><div><div class="eyebrow">Bill entry</div><h2>Add bill</h2><small>Saves to data/bills.json</small></div></div>
       <div class="form">
         <label>Bill month<input id="f-month" value="${esc(month)}"></label>
-        <label>Reading date<input id="f-end" type="date" value="${esc(end)}"></label>
         <label>Cycle start<input id="f-start" type="date" value="${esc(start)}"></label>
+        <label>Reading date<input id="f-end" type="date" value="${esc(end)}"></label>
+        <label>Reading time<input id="f-end-time" type="time" value="${esc(endTime)}"></label>
         <label>Previous reading<input id="f-prev" type="number" step="0.1" min="0" value="${num(edit?.previousReading) ?? ""}"></label>
         <label>Present reading<input id="f-present" type="number" step="0.1" min="0" value="${num(edit?.presentReading) ?? ""}"></label>
         <label>Units billed<input id="f-units" type="number" step="0.1" min="0" value="${num(edit?.units) ?? ""}"></label>
@@ -266,7 +272,7 @@ class ZeeBillEntry extends SavingsCard {
   }
   async fromHA() {
     const q = (id) => this.shadowRoot.querySelector(id);
-    const start = q("#f-start").value, end = q("#f-end").value, status = q("#status");
+    const start = q("#f-start").value, end = q("#f-end").value, endTime = q("#f-end-time").value || "00:00", status = q("#status");
     if (!start || !end) { status.textContent = "Enter cycle start and reading date first."; return; }
     status.textContent = "Reading Home Assistant statistics…";
     const ids = {
@@ -279,7 +285,7 @@ class ZeeBillEntry extends SavingsCard {
       const data = await this._hass.callWS({
         type: "recorder/statistics_during_period",
         start_time: new Date(start + "T00:00:00").toISOString(),
-        end_time: new Date(end + "T00:00:00").toISOString(),
+        end_time: new Date(end + "T" + endTime + ":00").toISOString(),
         statistic_ids: Object.values(ids),
         period: "day",
         types: ["change"],
@@ -310,6 +316,7 @@ class ZeeBillEntry extends SavingsCard {
       month: q("#f-month").value.trim(),
       start: q("#f-start").value,
       end: q("#f-end").value,
+      endTime: q("#f-end-time").value || null,
       previousReading: num(q("#f-prev").value),
       presentReading: num(q("#f-present").value),
       units: num(q("#f-units").value),

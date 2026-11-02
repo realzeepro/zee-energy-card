@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=43` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=44` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -97,7 +97,7 @@ The Add bill form requires:
 
 - Bill month
 - Cycle start
-- Reading date
+- Reading date and reading time
 - Units billed
 - Bill amount payable
 

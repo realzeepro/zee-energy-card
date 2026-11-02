@@ -9,14 +9,14 @@ import "./energy-statistics.js?v=13";
 import "./energy-health-balance.js";
 import "./energy-flow-animation.js?v=27";
 import "./energy-flow-colours.js?v=27";
-import "./floating-nav-icons.js?v=16";
+import "./floating-nav-icons.js?v=17";
 import "./house-scene-base.js?v=27";
 import "./house-scene-variant-base.js?v=12";
 import "./house-scene.js?v=27";
 import "./house-weather.js?v=27";
 import "./house-weather-variant.js?v=12";
 import "./power-metrics.js?v=13";
-import "./solar-roi.js?v=3";
+import "./solar-roi.js?v=4";
 const CSS = `
 :host{display:block;font-family:Nunito,ui-rounded,system-ui,sans-serif;color:var(--primary-text-color,#e9edf0);--muted:var(--secondary-text-color,#909a9e);--base:var(--card-background-color,#1b2025);--accent:var(--myhome-accent,#d5ab6c)}
 *{box-sizing:border-box}

@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+TIME = re.compile(r"^\d{2}:\d{2}$")
 NUMERIC = ("units", "amount", "paid", "generation", "consumption",
            "selfConsumption", "export", "import", "previousReading", "presentReading")
 
@@ -37,6 +38,14 @@ def clean(entry):
             raise ValueError(f"{key} must be YYYY-MM-DD")
         date.fromisoformat(value)
         out[key] = value
+    end_time = str(entry.get("endTime", "")).strip()
+    if end_time:
+        if not TIME.match(end_time):
+            raise ValueError("endTime must be HH:MM")
+        hours, minutes = (int(part) for part in end_time.split(":"))
+        if hours > 23 or minutes > 59:
+            raise ValueError("endTime must be a valid time")
+    out["endTime"] = end_time or None
     for key in NUMERIC:
         out[key] = number(entry.get(key))
     out["paidDate"] = str(entry.get("paidDate", "")).strip()[:10] or None
