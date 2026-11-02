@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=46` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=47` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -85,7 +85,7 @@ The first card on the Appliances page shows the last 24 hours for the Midea AC, 
 - **On** is the control state: the climate entity is not off, the water heater is not off, or the smart plug is on.
 - **Active** requires measured use: AC plug power above 25 W, or water heater heating/power above 100 W. A device that is on but idle is not marked active.
 - **Door open** is an interaction, not proof of compressor use.
-- The fridge and freezer have no power sensor. Their rows show door activity, current temperature and target temperature only, and are marked `door only`.
+- The fridge and freezer have no power sensor. Their rows show door activity only.
 - If the fridge/freezer is later put on a metering smart plug, add its power entity to `appliance-usage.js` to show active use and kWh.
 
 The timeline loads recorder history only when the card is visible, refreshes every five minutes, and falls back to current states if history is unavailable.

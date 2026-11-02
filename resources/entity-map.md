@@ -84,7 +84,7 @@ Mapped from the existing Zee skycard configuration. Cards read these entity IDs 
 | Fridge / freezer temperatures | `sensor.zee_refrigerator_*_temperature` |
 | History | Recorder state history and 5-minute power statistics |
 
-The Haier 538 IOT integration exposes temperature, targets, mode and door states, but no power or energy sensor. Fridge and freezer usage therefore shows door activity and temperature only until a metering plug is added.
+The Haier 538 IOT integration exposes temperature, targets, mode and door states, but no power or energy sensor. Fridge and freezer usage therefore shows door activity only until a metering plug is added.
 
 ## Solar savings
 

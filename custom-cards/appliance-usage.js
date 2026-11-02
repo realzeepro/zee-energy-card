@@ -4,10 +4,6 @@ const WATER_HEATING = "binary_sensor.151732606824523_heating";
 const WATER_POWER = "sensor.151732606824523_heating_power";
 const FRIDGE_DOOR = "binary_sensor.zee_refrigerator_fridge_door";
 const FREEZER_DOOR = "binary_sensor.zee_refrigerator_freezer_door";
-const FRIDGE_TEMP = "sensor.zee_refrigerator_fridge_temperature";
-const FREEZER_TEMP = "sensor.zee_refrigerator_freezer_temperature";
-const FRIDGE_TARGET = "sensor.zee_refrigerator_fridge_target_temperature";
-const FREEZER_TARGET = "sensor.zee_refrigerator_freezer_target_temperature";
 
 const AC_ACTIVE_W = 25;
 const WATER_ACTIVE_W = 100;
@@ -52,11 +48,6 @@ const fmtDur = (ms) => {
   return h ? h + "h" + (m ? " " + m + "m" : "") : m + "m";
 };
 const fmtClock = (ts) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ts));
-const fmtTemp = (hass, id) => {
-  const s = stateOf(hass, id);
-  const n = Number(s?.state);
-  return s && Number.isFinite(n) ? n.toFixed(1) + "°C" : "—";
-};
 const fmtSince = (iso) => {
   const t = Date.parse(iso);
   return Number.isFinite(t) ? fmtDur(Date.now() - t) : "now";
@@ -84,8 +75,6 @@ const CARD_CSS = `
 .eyebrow{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:750}
 h2{font-size:20px;margin:4px 0 0;font-weight:680;letter-spacing:-.4px}
 small,.muted{color:var(--muted);font-size:10px}
-.range{display:flex;align-items:center;gap:5px;padding:5px 8px;border-radius:10px;background:#ffffff08;border:1px solid #ffffff10;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em}
-.dot{width:5px;height:5px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 18%,transparent)}
 .now{display:flex;flex-wrap:wrap;gap:6px;min-height:24px;margin:2px 0 10px}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:9px;border:1px solid #ffffff10;background:#ffffff06;color:var(--muted);font-size:9px;font-weight:650}
 .chip.active{color:var(--good);border-color:color-mix(in srgb,var(--good) 30%,transparent);background:color-mix(in srgb,var(--good) 9%,transparent)}
@@ -98,7 +87,6 @@ small,.muted{color:var(--muted);font-size:10px}
 .row-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
 .row-meta b{font-size:11px;font-weight:680;display:flex;align-items:center;gap:5px}
 .row-meta span{font-size:9px;color:var(--muted);text-align:right;line-height:1.3}
-.badge{font-style:normal;font-size:7px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid #ffffff14;border-radius:5px;padding:1px 4px;font-weight:650}
 .track{position:relative;height:13px;border-radius:5px;background:#ffffff07;overflow:hidden}
 .track i{position:absolute;top:0;bottom:0;border-radius:2px}
 .track i.grid{width:1px;background:#ffffff0d;top:0;bottom:0;border-radius:0}
@@ -166,7 +154,7 @@ class ZeeApplianceUsage extends HTMLElement {
   }
 
   renderSkeleton() {
-    this.shell(`<section class="panel"><div class="head"><div><div class="eyebrow">Appliances / usage</div><h2>Usage timeline</h2><small>Reading appliance history…</small></div><div class="range"><i class="dot"></i>Live</div></div><div class="now"><span class="chip quiet">Loading usage</span></div></section>`);
+    this.shell(`<section class="panel"><div class="head"><div><div class="eyebrow">Appliances / usage</div><h2>Usage timeline</h2><small>Reading appliance history…</small></div></div><div class="now"><span class="chip quiet">Loading usage</span></div></section>`);
   }
 
   async load() {
@@ -362,17 +350,11 @@ class ZeeApplianceUsage extends HTMLElement {
         name: "Fridge",
         kind: "door",
         door: fridgeDoor,
-        temp: fmtTemp(this._hass, FRIDGE_TEMP),
-        target: fmtTemp(this._hass, FRIDGE_TARGET),
-        badge: "door only",
       },
       {
         name: "Freezer",
         kind: "door",
         door: freezerDoor,
-        temp: fmtTemp(this._hass, FREEZER_TEMP),
-        target: fmtTemp(this._hass, FREEZER_TARGET),
-        badge: "door only",
       },
     ];
   }
@@ -418,7 +400,6 @@ class ZeeApplianceUsage extends HTMLElement {
   rowStats(row) {
     if (row.kind === "door") {
       const bits = [`Door ${fmtDur(this.total(row.door))}`, row.door.length ? `${row.door.length} open${row.door.length === 1 ? "" : "s"}` : "no opens"];
-      if (row.temp !== "—") bits.push(`${row.temp}${row.target !== "—" ? " · target " + row.target : ""}`);
       return bits.join(" · ");
     }
     const bits = [];
@@ -432,7 +413,7 @@ class ZeeApplianceUsage extends HTMLElement {
     const { start, end } = this.window;
     const ticks = [25, 50, 75].map((left) => `<i class="grid" style="left:${left}%"></i>`).join("");
     return `<div class="usage-row">
-      <div class="row-meta"><b>${esc(row.name)}${row.badge ? `<em class="badge">${esc(row.badge)}</em>` : ""}</b><span>${esc(this.rowStats(row))}</span></div>
+      <div class="row-meta"><b>${esc(row.name)}</b><span>${esc(this.rowStats(row))}</span></div>
       <div class="track">${ticks}${this.segments(row.on || [], "on")}${this.segments(row.active || [], "active")}${this.segments(row.door || [], "door", 0.7)}</div>
     </div>`;
   }
@@ -444,12 +425,12 @@ class ZeeApplianceUsage extends HTMLElement {
     const axis = [start, start + six, start + 2 * six, start + 3 * six, end]
       .map((ts, index) => `<span>${index === 4 ? "Now" : fmtClock(ts)}</span>`).join("");
     this.shell(`<section class="panel">
-      <div class="head"><div><div class="eyebrow">Appliances / usage</div><h2>Usage timeline</h2><small>Last 24 hours · on vs active use</small></div><div class="range"><i class="dot"></i>Live</div></div>
+      <div class="head"><div><div class="eyebrow">Appliances / usage</div><h2>Usage timeline</h2><small>Last 24 hours · on vs active use</small></div></div>
       <div class="now" id="now">${this.chipsHtml()}</div>
       <div class="axis">${axis}</div>
       ${this.rows.map((row) => this.usageRow(row)).join("")}
       <div class="legend"><span><i class="on"></i>On</span><span><i class="active"></i>Active use</span><span><i class="door"></i>Door open</span></div>
-      <p class="note${this.historyError ? " error" : ""}">${this.historyError ? "History is unavailable. Showing current states only." : "Fridge and freezer have no power sensor; door activity and temperature only."}</p>
+      <p class="note${this.historyError ? " error" : ""}">${this.historyError ? "History is unavailable. Showing current states only." : "Fridge and freezer have no power sensor; showing door activity only."}</p>
     </section>`);
   }
 }
