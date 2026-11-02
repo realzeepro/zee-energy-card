@@ -33,6 +33,11 @@ const localTime = () => {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
+const monthLabel = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso + "T12:00:00");
+  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" }).format(d);
+};
 const nextMonth = (iso) => {
   const d = iso ? new Date(iso + "T12:00:00") : new Date();
   d.setMonth(d.getMonth() + 1);
@@ -64,9 +69,15 @@ function calculate(data) {
   const annual = rows.length ? totalSaved / rows.length * 12 : null;
   const pre = (data?.preSolar || []).reduce((a, b) => a + (num(b.amount) || 0), 0);
   const post = rows.filter((b) => ["May-26", "Jun-26", "Jul-26", "Aug-26", "Sep-26", "Oct-26"].includes(b.month)).reduce((a, b) => a + b.amount, 0);
+  const totalActual = rows.reduce((a, b) => a + b.amount, 0);
+  const totalNoSolar = rows.reduce((a, b) => a + b.noSolar, 0);
+  const range = rows.length ? [monthLabel(rows[0].start), monthLabel(rows.at(-1).end)].filter(Boolean).join(" – ") : "";
   return {
     rows,
     totalSaved,
+    totalActual,
+    totalNoSolar,
+    range,
     recovered: rows.length && cost > 0 ? totalSaved / cost : null,
     annual,
     payback: annual && annual > 0 ? cost / annual : null,
@@ -104,6 +115,13 @@ small,.muted{color:var(--muted);font-size:10px}
 .progress i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--accent),#62d9b5)}
 .summary-foot,.prepost{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:10px;color:var(--muted);margin-top:6px}
 .prepost{margin-top:10px}.prepost b{color:var(--primary-text-color);font-weight:650}
+.totals-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:750}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.totals div{padding:10px;border-radius:13px;background:#ffffff05;border:1px solid #ffffff08}
+.totals small{display:block;margin-bottom:4px}
+.totals b{display:block;font-size:14px;font-weight:650;white-space:nowrap}
+.totals div:last-child b{color:#62d9b5}
+@media(max-width:380px){.totals{grid-template-columns:repeat(2,minmax(0,1fr))}.totals div:last-child{grid-column:1/-1}}
 .bill-list{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow:auto;margin-top:10px;padding-right:2px}
 .bill{padding:9px 10px;border-radius:13px;background:#ffffff05;border:1px solid #ffffff08}
 .bill-head{display:flex;justify-content:space-between;gap:8px;font-size:10px}.bill-head b{font-size:11px}
@@ -175,16 +193,22 @@ class ZeeSavingsSummary extends SavingsCard {
     const m = calculate(this.data);
     const progress = Math.min(100, (m.recovered || 0) * 100);
     this.shell(`<section class="panel hero">
-      <div class="head"><div><div class="eyebrow">Solar / Savings</div><h2>Savings</h2><small>${m.rows.length} billing cycles · actual bills</small></div><div class="system"><small>System cost</small><strong>${money(m.cost)}</strong></div></div>
+      <div class="head"><div><div class="eyebrow">Solar / ROI</div><h2>Savings</h2><small>${m.rows.length} billing cycles${m.range ? ` · ${esc(m.range)}` : ""}</small></div><div class="system"><small>System cost</small><strong>${money(m.cost)}</strong></div></div>
       <div class="facts">
         <div class="fact"><small>Saved to date</small><strong>${money(m.totalSaved)}</strong></div>
-        <div class="fact"><small>Cost recovered</small><strong>${pct(m.recovered)}</strong></div>
+        <div class="fact" title="Saved to date ÷ system cost"><small>ROI</small><strong>${pct(m.recovered)}</strong></div>
         <div class="fact"><small>Annualised savings</small><strong>${money(m.annual)}</strong></div>
         <div class="fact"><small>Simple payback</small><strong>${m.payback === null ? "—" : m.payback.toFixed(1) + " yr"}</strong></div>
       </div>
+      <div class="totals-head"><span>Since installation</span><span>${m.rows.length} cycles</span></div>
+      <div class="totals">
+        <div><small>Actual bills</small><b>${money(m.totalActual)}</b></div>
+        <div><small>Without solar (est.)</small><b>${money(m.totalNoSolar)}</b></div>
+        <div><small>Saved</small><b>${money(m.totalSaved)}</b></div>
+      </div>
       <div class="progress"><i style="width:${progress}%"></i></div>
       <div class="summary-foot"><span>10-year net <b>${money(m.tenYear)}</b></span><span>Recovered <b>${pct(m.recovered)}</b> of system cost</span></div>
-      ${m.pre ? `<div class="prepost"><span>May–Oct 2025 <b>${money(m.pre)}</b></span><span>May–Oct 2026 <b>${money(m.post)}</b></span><span>Saved <b>${money(m.pre - m.post)}</b></span></div>` : ""}
+      ${m.pre ? `<div class="prepost"><span>Same season · May–Oct 2025 <b>${money(m.pre)}</b></span><span>May–Oct 2026 <b>${money(m.post)}</b></span><span>Saved <b>${money(m.pre - m.post)}</b></span></div>` : ""}
     </section>`);
   }
 }

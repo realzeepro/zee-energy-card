@@ -20,7 +20,7 @@ Phone navigation (icon bar, hamburger opens the HA sidebar, hide/show button):
 |---|---|
 | Home | Weather-reactive house scene, live insight ribbon, forecast, live power |
 | Energy | Flow map with inverter load, power metrics with SOC and period controls, energy statistics, battery and PV panels |
-| Savings | Solar savings, payback, monthly bill comparison and bill entry |
+| Savings | Solar ROI, actual vs no-solar totals, payback, monthly bill comparison and bill entry |
 | Cameras | Four DVR channels with motion indicators |
 | Appliances | Fridge, freezer, Midea AC, water heater, AC smart plug, room temperature / humidity |
 | System | Inverter status, running hours, host gauges, storage and containers |
@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=44` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=45` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -114,7 +114,7 @@ The **No-solar tariff** selector accepts `Unprotected` (default), `Protected` or
 
 If the recorder does not cover the period, enter the SEMS values manually.
 
-Savings use the HAZECO whole-bill slabs, the selected no-solar tariff assumption, and the 22% tax uplift from the workbook. The actual bill amount is used as the real cost. `bills.json` is served under `/local`, so do not put account numbers or sensitive notes in it. Keep your personal `data/bills.json` out of public source control if it contains actual bill amounts; the seeded copy is for local deployment.
+The summary card shows the actual billed total, the estimated no-solar total for the same cycles, total savings and simple ROI for the full post-install period. Savings use the HAZECO whole-bill slabs, the selected no-solar tariff assumption, and the 22% tax uplift from the workbook. The actual bill amount is used as the real cost. `bills.json` is served under `/local`, so do not put account numbers or sensitive notes in it. Keep your personal `data/bills.json` out of public source control if it contains actual bill amounts; the seeded copy is for local deployment.
 
 Re-paste `dashboard/zee-energy-dashboard.yaml` after updating so the Savings view and nav tab are added. On phones the Savings tab is at the end of the horizontally scrollable nav; swipe the nav to reveal it.
 
