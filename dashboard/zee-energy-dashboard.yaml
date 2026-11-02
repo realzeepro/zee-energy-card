@@ -130,6 +130,41 @@
       ]
     },
     {
+      "title": "Savings",
+      "path": "savings",
+      "icon": "mdi:chart-line",
+      "subview": true,
+      "back_path": "/dashboard-zee/home",
+      "type": "sections",
+      "max_columns": 1,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "custom:myhome-floating-nav-v24",
+              "active": "savings",
+              "dashboard": "dashboard-zee",
+              "view": "savings",
+              "grid_options": {
+                "columns": "full",
+                "rows": "auto"
+              }
+            },
+            {
+              "type": "custom:zee-savings-summary"
+            },
+            {
+              "type": "custom:zee-bill-history"
+            },
+            {
+              "type": "custom:zee-bill-entry"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "Cameras",
       "path": "cameras",
       "icon": "mdi:cctv",

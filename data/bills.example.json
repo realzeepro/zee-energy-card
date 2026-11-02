@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "system": {
+    "inverter": "GoodWe ES Uniq 8 kW Hybrid",
+    "battery": "GoodWe Lynx A G3, 5.12 kWh",
+    "pvKwp": 4.68,
+    "cost": 1100000,
+    "tariff": "HAZECO A-1 Residential",
+    "taxUplift": 0.22,
+    "currency": "PKR"
+  },
+  "bills": [],
+  "preSolar": []
+}

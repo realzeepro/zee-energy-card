@@ -38,6 +38,8 @@ _export_report.json
 # Private adaptations and local working files
 entities.local*.json
 private-entities*.json
+# Personal bill history; seed from data/bills.example.json
+data/bills.json
 build/
 prepared/
 __pycache__/

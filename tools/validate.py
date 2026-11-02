@@ -19,9 +19,11 @@ for f in files:
   text=f.read_text()
   for label,pat in patterns.items():
    if re.search(pat,text):errors.append(f'{f.relative_to(root)}: possible {label} (review privately)')
-  for rel in re.findall(r'/local/([a-zA-Z0-9_./-]+\.(?:png|svg|jpg|webp|js))',text):
+  for rel in re.findall(r'/local/([a-zA-Z0-9_./-]+\.(?:png|svg|jpe?g|webp|json|js))',text):
    if rel.startswith('zee-energy-card/'):rel=rel[len('zee-energy-card/'):]
-   if not (root/rel).exists() and not (root/'images'/rel).exists():errors.append(f'{f.name}: missing asset {rel}')
+   if not (root/rel).exists() and not (root/'images'/rel).exists():
+    if rel=='data/bills.json' and (root/'data/bills.example.json').exists():continue
+    errors.append(f'{f.name}: missing asset {rel}')
   if f.suffix=='.js':
    for rel in re.findall(r'''\bimport\s*(?:\(\s*)?["'](\./[^"'?]+)''',text):
     if not (f.parent/rel).exists():errors.append(f'{f.name}: missing import {rel}')

@@ -1,0 +1,347 @@
+const UNPROTECTED = [
+  { upTo: 100, rate: 22.44, fixed: 0 },
+  { upTo: 200, rate: 28.91, fixed: 0 },
+  { upTo: 300, rate: 33.10, fixed: 0 },
+  { upTo: 400, rate: 37.99, fixed: 200 },
+  { upTo: 500, rate: 40.20, fixed: 400 },
+  { upTo: 600, rate: 41.62, fixed: 600 },
+  { upTo: 700, rate: 42.76, fixed: 800 },
+  { upTo: Infinity, rate: 47.69, fixed: 1000 }
+];
+const PROTECTED = [
+  { upTo: 100, rate: 10.54, fixed: 0 },
+  { upTo: 200, rate: 13.01, fixed: 0 }
+];
+const LIFELINE = [
+  { upTo: 50, rate: 3.95, fixed: 0 },
+  { upTo: 100, rate: 7.74, fixed: 0 }
+];
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v) => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const money = (n) => n === null ? "—" : "Rs " + Math.round(n).toLocaleString("en-US");
+const pct = (n) => n === null ? "—" : (n * 100).toFixed(1) + "%";
+const localDate = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const nextMonth = (iso) => {
+  const d = iso ? new Date(iso + "T12:00:00") : new Date();
+  d.setMonth(d.getMonth() + 1);
+  return new Intl.DateTimeFormat("en-GB", { month: "short", year: "2-digit" }).format(d).replace(" ", "-");
+};
+
+function noSolar(units, tax, tariff = "Unprotected") {
+  const u = Math.max(0, Number(units) || 0);
+  let slabs = UNPROTECTED;
+  let max = Infinity;
+  if (tariff === "Lifeline" && u <= 100) { slabs = LIFELINE; max = 100; }
+  else if (tariff === "Protected" && u <= 200) { slabs = PROTECTED; max = 200; }
+  const slab = slabs.find((s) => u <= s.upTo) || slabs.at(-1);
+  return u > max ? (u * UNPROTECTED.at(-1).rate + UNPROTECTED.at(-1).fixed) * (1 + tax) : (u * slab.rate + slab.fixed) * (1 + tax);
+}
+
+function calculate(data) {
+  const tax = num(data?.system?.taxUplift) ?? 0.22;
+  const bills = (data?.bills || []).filter((b) => num(b.amount) !== null);
+  let totalSaved = 0;
+  const rows = bills.map((b) => {
+    const estimate = noSolar(num(b.consumption) || num(b.units), tax, b.tariff || "Unprotected");
+    const amount = num(b.amount) ?? 0;
+    const saved = estimate - amount;
+    totalSaved += saved;
+    return { ...b, noSolar: estimate, amount, saved, tariff: b.tariff || "Unprotected" };
+  });
+  const cost = num(data?.system?.cost) ?? 1100000;
+  const annual = rows.length ? totalSaved / rows.length * 12 : null;
+  const pre = (data?.preSolar || []).reduce((a, b) => a + (num(b.amount) || 0), 0);
+  const post = rows.filter((b) => ["May-26", "Jun-26", "Jul-26", "Aug-26", "Sep-26", "Oct-26"].includes(b.month)).reduce((a, b) => a + b.amount, 0);
+  return {
+    rows,
+    totalSaved,
+    recovered: rows.length && cost > 0 ? totalSaved / cost : null,
+    annual,
+    payback: annual && annual > 0 ? cost / annual : null,
+    tenYear: annual === null ? null : annual * 10 - cost,
+    cost,
+    pre,
+    post,
+  };
+}
+
+async function fetchBills(url) {
+  const res = await fetch(url + "?v=" + Date.now(), { cache: "no-store" });
+  if (!res.ok) throw new Error("Missing bills.json");
+  return res.json();
+}
+
+const CARD_CSS = `
+:host{display:block;color:var(--primary-text-color,#e7edf5);font-family:Nunito,ui-rounded,system-ui,sans-serif;--accent:var(--myhome-accent,#d5ab6c);--base:var(--card-background-color,#1b2430);--muted:var(--secondary-text-color,#9ca9b8)}
+*{box-sizing:border-box}
+.panel{position:relative;overflow:hidden;padding:18px;border-radius:24px;background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),linear-gradient(125deg,color-mix(in srgb,var(--base) 86%,transparent),color-mix(in srgb,var(--base) 25%,transparent));border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 12px 30px #0001}
+.panel.hero:before{content:'';position:absolute;z-index:0;inset:-30px 40% auto -30px;height:150px;background:url('/local/zee-energy-card/images/myhome-dashboard-banners/energy-v2.png') center 30%/cover;opacity:.16;mask-image:linear-gradient(#000,transparent 85%);-webkit-mask-image:linear-gradient(#000,transparent 85%);pointer-events:none}
+.panel>*{position:relative;z-index:1}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.eyebrow{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:750}
+h2{font-size:20px;margin:4px 0 0;font-weight:680;letter-spacing:-.4px}
+small,.muted{color:var(--muted);font-size:10px}
+.system{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right;white-space:nowrap}
+.system small{font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+.system strong{font-size:16px;color:var(--accent)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fact{padding:11px;border-radius:14px;background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 7%,var(--base)),transparent);border:1px solid #ffffff0b}
+.fact small{display:block;margin-bottom:4px}
+.fact strong{display:block;font-size:18px;font-weight:650}
+.progress{height:7px;border-radius:8px;background:#ffffff0e;overflow:hidden;margin:12px 0 6px}
+.progress i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--accent),#62d9b5)}
+.summary-foot,.prepost{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:10px;color:var(--muted);margin-top:6px}
+.prepost{margin-top:10px}.prepost b{color:var(--primary-text-color);font-weight:650}
+.bill-list{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow:auto;margin-top:10px;padding-right:2px}
+.bill{padding:9px 10px;border-radius:13px;background:#ffffff05;border:1px solid #ffffff08}
+.bill-head{display:flex;justify-content:space-between;gap:8px;font-size:10px}.bill-head b{font-size:11px}
+.bar{height:4px;border-radius:4px;background:#ffffff0e;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:4px}
+.bar.model i{background:#9ca9b8aa}.bar.actual i{background:#62d9b5}
+.bill small{display:block;margin-top:5px}
+.links{display:flex;gap:6px;margin-top:5px}.links button{font-size:9px;padding:3px 8px;border-radius:8px;border:1px solid #ffffff12;background:none;color:var(--muted);cursor:pointer}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:var(--muted)}
+.form input,.form select,.form textarea{width:100%;min-height:36px;border:1px solid #ffffff12;border-radius:10px;background:#0c1117;color:inherit;padding:7px 8px;font:inherit;font-size:11px}
+.form textarea{min-height:52px;resize:vertical}.form .wide{grid-column:1/-1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.actions button{min-height:38px;border:1px solid #ffffff12;border-radius:11px;background:#ffffff08;color:inherit;font:inherit;font-size:11px;padding:0 12px;cursor:pointer}
+.actions .primary{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent)}
+.status{font-size:10px;color:var(--muted);min-height:16px;margin-top:8px}
+details summary{cursor:pointer;color:var(--accent);font-size:11px;margin-top:8px}
+`;
+
+class SavingsCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.data = null;
+    this.status = "";
+    this.error = "";
+    this.visible = false;
+    this.loaded = false;
+  }
+  setConfig(c) {
+    this.config = c || {};
+    if (!this.shadowRoot.querySelector(".panel")) this.shell(`<section class="panel"><div class="head"><div><div class="eyebrow">Solar / Savings</div><h2>Loading…</h2></div></div></section>`);
+  }
+  set hass(h) { this._hass = h; if (this.visible) this.load(); }
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: "full", rows: "auto" }; }
+  connectedCallback() {
+    this.io = new IntersectionObserver((e) => {
+      this.visible = e[0].isIntersecting;
+      if (this.visible) this.load();
+    }, { rootMargin: "120px" });
+    this.io.observe(this);
+    this._billsHandler = () => this.load(true);
+    window.addEventListener("zee-bills-changed", this._billsHandler);
+  }
+  disconnectedCallback() {
+    this.io?.disconnect();
+    window.removeEventListener("zee-bills-changed", this._billsHandler);
+  }
+  async load(force = false) {
+    if (!this.visible || (!force && this.loaded)) return;
+    this.loaded = true;
+    try {
+      this.data = await fetchBills(this.config?.data_url || "/local/zee-energy-card/data/bills.json");
+      this.error = "";
+      this.render();
+    } catch (e) {
+      this.error = "Could not load data/bills.json. Check the deployed file.";
+      this.shell(`<div class="head"><div><div class="eyebrow">Solar / Savings</div><h2>Savings</h2></div></div><p class="muted">${esc(this.error)}</p><div class="actions"><button type="button" id="retry">Retry</button></div>`);
+      this.shadowRoot.querySelector("#retry")?.addEventListener("click", () => this.load(true));
+    }
+  }
+  shell(body, extra = "") {
+    this.shadowRoot.innerHTML = `<style>${CARD_CSS}${extra}</style>${body}`;
+  }
+}
+
+class ZeeSavingsSummary extends SavingsCard {
+  render() {
+    const m = calculate(this.data);
+    const progress = Math.min(100, (m.recovered || 0) * 100);
+    this.shell(`<section class="panel hero">
+      <div class="head"><div><div class="eyebrow">Solar / Savings</div><h2>Savings</h2><small>${m.rows.length} billing cycles · actual bills</small></div><div class="system"><small>System cost</small><strong>${money(m.cost)}</strong></div></div>
+      <div class="facts">
+        <div class="fact"><small>Saved to date</small><strong>${money(m.totalSaved)}</strong></div>
+        <div class="fact"><small>Cost recovered</small><strong>${pct(m.recovered)}</strong></div>
+        <div class="fact"><small>Annualised savings</small><strong>${money(m.annual)}</strong></div>
+        <div class="fact"><small>Simple payback</small><strong>${m.payback === null ? "—" : m.payback.toFixed(1) + " yr"}</strong></div>
+      </div>
+      <div class="progress"><i style="width:${progress}%"></i></div>
+      <div class="summary-foot"><span>10-year net <b>${money(m.tenYear)}</b></span><span>Recovered <b>${pct(m.recovered)}</b> of system cost</span></div>
+      ${m.pre ? `<div class="prepost"><span>May–Oct 2025 <b>${money(m.pre)}</b></span><span>May–Oct 2026 <b>${money(m.post)}</b></span><span>Saved <b>${money(m.pre - m.post)}</b></span></div>` : ""}
+    </section>`);
+  }
+}
+
+class ZeeBillHistory extends SavingsCard {
+  render() {
+    const m = calculate(this.data);
+    const max = Math.max(1, ...m.rows.map((b) => Math.max(b.noSolar, b.amount)));
+    const rows = m.rows.slice(-12).reverse().map((b) => `<div class="bill">
+      <div class="bill-head"><b>${esc(b.month)}</b><span>${money(b.amount)} · ${esc(b.tariff)}</span></div>
+      <div class="bar model"><i style="width:${Math.min(100, b.noSolar / max * 100)}%"></i></div>
+      <div class="bar actual"><i style="width:${Math.min(100, b.amount / max * 100)}%"></i></div>
+      <small>Est. no-solar ${money(b.noSolar)} · saved ${money(b.saved)} (${b.noSolar ? (b.saved / b.noSolar * 100).toFixed(1) : "—"}%)</small>
+      <div class="links"><button type="button" data-edit="${esc(b.month)}">Edit</button></div>
+    </div>`).join("");
+    this.shell(`<section class="panel">
+      <div class="head"><div><div class="eyebrow">Bills</div><h2>Monthly bills</h2><small>Estimated no-solar vs actual</small></div></div>
+      <div class="bill-list">${rows || '<small>No bills yet.</small>'}</div>
+    </section>`);
+    this.shadowRoot.querySelectorAll("[data-edit]").forEach((b) => {
+      b.onclick = () => {
+        const bill = m.rows.find((x) => x.month === b.dataset.edit);
+        if (bill) window.dispatchEvent(new CustomEvent("zee-bill-edit", { detail: bill }));
+      };
+    });
+  }
+}
+
+class ZeeBillEntry extends SavingsCard {
+  constructor() {
+    super();
+    this._pendingEdit = null;
+  }
+  connectedCallback() {
+    super.connectedCallback();
+    this._editHandler = (e) => {
+      this._pendingEdit = e.detail;
+      if (this.data) this.render();
+      this.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    window.addEventListener("zee-bill-edit", this._editHandler);
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener("zee-bill-edit", this._editHandler);
+  }
+  render() {
+    const m = calculate(this.data);
+    const last = m.rows.at(-1);
+    const edit = this._pendingEdit;
+    this._pendingEdit = null;
+    const start = edit?.start || last?.end || "";
+    const end = edit?.end || localDate();
+    const month = edit?.month || nextMonth(start);
+    const tariff = edit?.tariff || "Unprotected";
+    this.shell(`<section class="panel">
+      <div class="head"><div><div class="eyebrow">Bill entry</div><h2>Add bill</h2><small>Saves to data/bills.json</small></div></div>
+      <div class="form">
+        <label>Bill month<input id="f-month" value="${esc(month)}"></label>
+        <label>Reading date<input id="f-end" type="date" value="${esc(end)}"></label>
+        <label>Cycle start<input id="f-start" type="date" value="${esc(start)}"></label>
+        <label>Previous reading<input id="f-prev" type="number" step="0.1" min="0" value="${num(edit?.previousReading) ?? ""}"></label>
+        <label>Present reading<input id="f-present" type="number" step="0.1" min="0" value="${num(edit?.presentReading) ?? ""}"></label>
+        <label>Units billed<input id="f-units" type="number" step="0.1" min="0" value="${num(edit?.units) ?? ""}"></label>
+        <label>Bill payable (PKR)<input id="f-amount" type="number" step="1" min="0" value="${num(edit?.amount) ?? ""}"></label>
+        <label>No-solar tariff<select id="f-tariff"><option ${tariff === "Unprotected" ? "selected" : ""}>Unprotected</option><option ${tariff === "Protected" ? "selected" : ""}>Protected</option><option ${tariff === "Lifeline" ? "selected" : ""}>Lifeline</option></select></label>
+        <label>SEMS consumption<input id="f-consumption" type="number" step="0.1" min="0" value="${num(edit?.consumption) ?? ""}"></label>
+        <label>Generation<input id="f-generation" type="number" step="0.1" min="0" value="${num(edit?.generation) ?? ""}"></label>
+        <label>Grid import<input id="f-import" type="number" step="0.1" min="0" value="${num(edit?.import) ?? ""}"></label>
+        <label>Grid export<input id="f-export" type="number" step="0.1" min="0" value="${num(edit?.export) ?? ""}"></label>
+        <label>Self-consumed (est.)<input id="f-self" type="number" step="0.1" min="0" value="${num(edit?.selfConsumption) ?? ""}"></label>
+        <label class="wide">Notes<input id="f-note" value="${esc(edit?.note || "")}"></label>
+      </div>
+      <div class="actions"><button type="button" id="ha-stats">Calculate from HA</button><button type="button" class="primary" id="save">Save bill</button></div>
+      <div class="status" id="status">${esc(this.status || "Saves through shell_command.zee_save_bill.")}</div>
+    </section>`);
+    this.bind();
+  }
+  bind() {
+    const q = (id) => this.shadowRoot.querySelector(id);
+    q("#ha-stats").onclick = () => this.fromHA();
+    q("#save").onclick = () => this.save();
+  }
+  async fromHA() {
+    const q = (id) => this.shadowRoot.querySelector(id);
+    const start = q("#f-start").value, end = q("#f-end").value, status = q("#status");
+    if (!start || !end) { status.textContent = "Enter cycle start and reading date first."; return; }
+    status.textContent = "Reading Home Assistant statistics…";
+    const ids = {
+      generation: "sensor.goodwe_today_s_pv_generation",
+      consumption: "sensor.goodwe_today_load",
+      import: "sensor.goodwe_today_import_meter_calculated",
+      export: "sensor.goodwe_today_export_meter_calculated",
+    };
+    try {
+      const data = await this._hass.callWS({
+        type: "recorder/statistics_during_period",
+        start_time: new Date(start + "T00:00:00").toISOString(),
+        end_time: new Date(end + "T00:00:00").toISOString(),
+        statistic_ids: Object.values(ids),
+        period: "day",
+        types: ["change"],
+      });
+      const sum = (id) => (data[id] || []).filter((r) => Number.isFinite(r.change) && r.change >= 0).reduce((a, r) => a + r.change, 0);
+      const generation = sum(ids.generation), consumption = sum(ids.consumption), imp = sum(ids.import), exp = sum(ids.export);
+      q("#f-generation").value = generation.toFixed(1);
+      q("#f-consumption").value = consumption.toFixed(1);
+      q("#f-import").value = imp.toFixed(1);
+      q("#f-export").value = exp.toFixed(1);
+      q("#f-self").value = Math.max(0, consumption - imp).toFixed(1);
+      if (!consumption && !generation) status.textContent = "No statistics found for that period. Enter values manually.";
+      else status.textContent = "Calculated from Home Assistant statistics. Review and save.";
+    } catch (e) {
+      status.textContent = "HA statistics unavailable for this period. Enter values manually.";
+    }
+  }
+  b64(value) {
+    const bytes = new TextEncoder().encode(JSON.stringify(value));
+    let binary = "";
+    bytes.forEach((b) => { binary += String.fromCharCode(b); });
+    return btoa(binary);
+  }
+  async save() {
+    const q = (id) => this.shadowRoot.querySelector(id);
+    const status = q("#status");
+    const entry = {
+      month: q("#f-month").value.trim(),
+      start: q("#f-start").value,
+      end: q("#f-end").value,
+      previousReading: num(q("#f-prev").value),
+      presentReading: num(q("#f-present").value),
+      units: num(q("#f-units").value),
+      amount: num(q("#f-amount").value),
+      tariff: q("#f-tariff").value,
+      consumption: num(q("#f-consumption").value),
+      generation: num(q("#f-generation").value),
+      import: num(q("#f-import").value),
+      export: num(q("#f-export").value),
+      selfConsumption: num(q("#f-self").value),
+      note: q("#f-note").value.trim(),
+    };
+    if (!entry.month || !entry.start || !entry.end || entry.units === null || entry.amount === null) {
+      status.textContent = "Bill month, dates, units and payable amount are required.";
+      return;
+    }
+    if (entry.start > entry.end) {
+      status.textContent = "Cycle start must be before the reading date.";
+      return;
+    }
+    status.textContent = "Saving…";
+    try {
+      await this._hass.callService("shell_command", "zee_save_bill", { payload: this.b64(entry) });
+      this.status = "Saved.";
+      window.dispatchEvent(new CustomEvent("zee-bills-changed"));
+    } catch (e) {
+      this.status = "Save failed. Check shell_command.zee_save_bill and file permissions.";
+      status.textContent = this.status;
+    }
+  }
+}
+
+if (!customElements.get("zee-savings-summary")) customElements.define("zee-savings-summary", ZeeSavingsSummary);
+if (!customElements.get("zee-bill-history")) customElements.define("zee-bill-history", ZeeBillHistory);
+if (!customElements.get("zee-bill-entry")) customElements.define("zee-bill-entry", ZeeBillEntry);

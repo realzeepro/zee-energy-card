@@ -74,6 +74,14 @@ Mapped from the existing Zee skycard configuration. Cards read these entity IDs 
 | `/etc/hosts`, `/etc/resolv.conf` disks | Same filesystem as `/etc/hostname`; not shown separately. |
 | Containers active / CPU | Auto-detected from sensors containing `container` and `active` / `cpu` |
 
+## Solar savings
+
+| Data | Source |
+|---|---|
+| Bill history | `data/bills.json` |
+| Generation / consumption / import / export | Recorder statistics for `sensor.goodwe_today_*` |
+| Tariff | HAZECO A-1 whole-bill slabs plus the 22% uplift from the workbook |
+
 ## Not mapped
 
 Solcast forecast, energy-learning, and dedicated import-cost/export-credit entities. Grid cost is computed in-card from the PKR tariff entered on the Home scene, so no external cost sensor is required.

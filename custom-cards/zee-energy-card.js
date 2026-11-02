@@ -7,15 +7,16 @@ import "./energy-overview-core.js";
 import "./energy-overview.js";
 import "./energy-statistics.js?v=13";
 import "./energy-health-balance.js";
-import "./energy-flow-animation.js?v=24";
-import "./energy-flow-colours.js?v=24";
-import "./floating-nav-icons.js?v=14";
-import "./house-scene-base.js?v=24";
+import "./energy-flow-animation.js?v=27";
+import "./energy-flow-colours.js?v=27";
+import "./floating-nav-icons.js?v=16";
+import "./house-scene-base.js?v=27";
 import "./house-scene-variant-base.js?v=12";
-import "./house-scene.js?v=24";
-import "./house-weather.js?v=24";
+import "./house-scene.js?v=27";
+import "./house-weather.js?v=27";
 import "./house-weather-variant.js?v=12";
 import "./power-metrics.js?v=13";
+import "./solar-roi.js?v=3";
 const CSS = `
 :host{display:block;font-family:Nunito,ui-rounded,system-ui,sans-serif;color:var(--primary-text-color,#e9edf0);--muted:var(--secondary-text-color,#909a9e);--base:var(--card-background-color,#1b2025);--accent:var(--myhome-accent,#d5ab6c)}
 *{box-sizing:border-box}
@@ -582,7 +583,20 @@ class ZeeSystem extends ZeePage {
     return Math.max(0, Math.min(100, n));
   }
   facts(items) {
-    return `<div class="facts">${items.map(([name, id, digits]) => `<button class="fact" data-id="${esc(id)}"><small>${esc(name)}</small><strong>${esc(id === "sensor.localhost_uptime" ? uptimeText(this._hass, id) : reading(this._hass, id, digits))}</strong></button>`).join("")}</div>`;
+    return `<div class="facts">${items.map(([name, id, digits]) => {
+      const value = id === "sensor.localhost_uptime" ? uptimeText(this._hass, id) : id === "sensor.goodwe_hours_total" ? this.runningHours(id) : reading(this._hass, id, digits);
+      return `<button class="fact" data-id="${esc(id)}"><small>${esc(name)}</small><strong>${esc(value)}</strong></button>`;
+    }).join("")}</div>`;
+  }
+  runningHours(id) {
+    const n = Number(stateOf(this._hass, id)?.state);
+    if (!Number.isFinite(n)) return "—";
+    const hours = Math.floor(n);
+    const totalDays = Math.floor(hours / 24);
+    const years = Math.floor(totalDays / 365);
+    const months = Math.floor((totalDays % 365) / 30);
+    const days = (totalDays % 365) % 30;
+    return `${hours}H (${years}Y ${months}M ${days}D)`;
   }
   disk(title, base) {
     const h = this._hass;
