@@ -128,7 +128,7 @@ If the recorder does not cover the period, enter the SEMS values manually.
 
 The summary card shows the actual billed total, the estimated no-solar total for the same cycles, total savings and simple ROI for the full post-install period. Savings use the HAZECO whole-bill slabs, the selected no-solar tariff assumption, and the 22% tax uplift from the workbook. The actual bill amount is used as the real cost. `bills.json` is served under `/local`, so do not put account numbers or sensitive notes in it. Keep your personal `data/bills.json` out of public source control if it contains actual bill amounts; the seeded copy is for local deployment.
 
-Re-paste `dashboard/zee-energy-dashboard.yaml` after updating so the Savings view and nav tab are added. On phones the Savings tab is at the end of the horizontally scrollable nav; swipe the nav to reveal it.
+Re-paste `dashboard/zee-energy-dashboard.yaml` after updating so the latest views, cards and nav are added. On phones the Savings tab is at the end of the horizontally scrollable nav; swipe the nav to reveal it.
 
 ## Credit
 
