@@ -22,7 +22,7 @@ Phone navigation (icon bar, hamburger opens the HA sidebar, hide/show button):
 | Energy | Flow map with inverter load, power metrics with SOC and period controls, energy statistics, battery and PV panels |
 | Savings | Solar ROI, actual vs no-solar totals, payback, monthly bill comparison and bill entry |
 | Cameras | Four DVR channels with motion indicators |
-| Appliances | Fridge, freezer, Midea AC, water heater, AC smart plug, room temperature / humidity |
+| Appliances | Usage timeline, fridge, freezer, Midea AC, water heater, AC smart plug, room temperature / humidity |
 | System | Inverter status, running hours, host gauges, storage and containers |
 
 The Home insight ribbon shows active alerts only: grid outages, inverter errors, low grid/backup voltage, high inverter/battery temperature, camera motion, open fridge/freezer doors, water heater runtime, and PV string underperformance. Multiple alerts rotate automatically with an `n/total` counter; tap the current alert to open the related entity. The ribbon hides when there are no alerts. Battery charge/discharge ETA is shown in the energy summary with a battery icon and expected finish day/time. The Cameras page marks active cameras with a red motion badge, and the Cameras nav tab shows a red dot while motion is active. Open a camera and use Motion history to view recent events in Home Assistant.
@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=45` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=46` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -77,6 +77,18 @@ The normal header returns. Use the three-dot menu → **Edit dashboard** → thr
 The full list is in [resources/entity-map.md](resources/entity-map.md). Battery power and grid power are sign-flipped in the energy cards (`invert_battery_power` and `invert_grid_power` from the existing Zee card config). Positive battery power is treated as charging. Positive grid power is treated as import.
 
 There is no separate daily grid-export sensor in that config. Lifetime export uses `sensor.goodwe_meter_total_energy_export`. Self-sufficiency and self-consumption are calculated in-card from daily energy. Grid cost uses the PKR tariff and billing period saved in the Home scene settings; no external tariff or import-cost entity is required. The Home battery charge/discharge ETA uses the battery capacity saved in the same settings (default 5.2 kWh). Alert thresholds for low voltage, inverter temperature, battery temperature and water heater runtime are also saved there. The Energy flow inverter tile shows house load against the 8 kW inverter rating; set `inverter_kw` on the energy card to override it. Solar forecast and energy-learning cards from MyHome are not included.
+
+## Appliance usage timeline
+
+The first card on the Appliances page shows the last 24 hours for the Midea AC, water heater, fridge and freezer.
+
+- **On** is the control state: the climate entity is not off, the water heater is not off, or the smart plug is on.
+- **Active** requires measured use: AC plug power above 25 W, or water heater heating/power above 100 W. A device that is on but idle is not marked active.
+- **Door open** is an interaction, not proof of compressor use.
+- The fridge and freezer have no power sensor. Their rows show door activity, current temperature and target temperature only, and are marked `door only`.
+- If the fridge/freezer is later put on a metering smart plug, add its power entity to `appliance-usage.js` to show active use and kWh.
+
+The timeline loads recorder history only when the card is visible, refreshes every five minutes, and falls back to current states if history is unavailable.
 
 ## Solar savings bill entry
 

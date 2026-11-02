@@ -74,6 +74,18 @@ Mapped from the existing Zee skycard configuration. Cards read these entity IDs 
 | `/etc/hosts`, `/etc/resolv.conf` disks | Same filesystem as `/etc/hostname`; not shown separately. |
 | Containers active / CPU | Auto-detected from sensors containing `container` and `active` / `cpu` |
 
+## Appliance usage
+
+| Data | Source |
+|---|---|
+| AC state / active use | Auto-detected `climate.*` plus `sensor.ac_smart_plug_power` (active above 25 W) |
+| Water heater state / active use | `water_heater.151732606824523_water_heater`, `binary_sensor.151732606824523_heating`, `sensor.151732606824523_heating_power` |
+| Fridge / freezer doors | `binary_sensor.zee_refrigerator_*_door` |
+| Fridge / freezer temperatures | `sensor.zee_refrigerator_*_temperature` |
+| History | Recorder state history and 5-minute power statistics |
+
+The Haier 538 IOT integration exposes temperature, targets, mode and door states, but no power or energy sensor. Fridge and freezer usage therefore shows door activity and temperature only until a metering plug is added.
+
 ## Solar savings
 
 | Data | Source |

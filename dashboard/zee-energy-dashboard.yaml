@@ -216,6 +216,9 @@
               }
             },
             {
+              "type": "custom:zee-appliance-usage"
+            },
+            {
               "type": "custom:zee-appliances"
             },
             {
