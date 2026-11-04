@@ -20,7 +20,7 @@ Phone navigation (icon bar, hamburger opens the HA sidebar, hide/show button):
 |---|---|
 | Home | Weather-reactive house scene, live insight ribbon, forecast, live power |
 | Energy | Flow map with inverter load, power metrics with SOC and period controls, energy statistics, battery and PV panels |
-| Savings | Solar ROI, actual vs no-solar totals, payback, monthly bill comparison and bill entry |
+| Savings | Solar ROI, actual vs no-solar totals, payback, usage/cost chart, monthly bill comparison and bill entry |
 | Cameras | Four DVR channels with motion indicators |
 | Appliances | Usage timeline, fridge, freezer, Midea AC, water heater, AC smart plug, room temperature / humidity |
 | System | Inverter status, running hours, host gauges, storage and containers |
@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=49` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=50` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -90,9 +90,22 @@ The first card on the Appliances page shows a full day of activity for the Midea
 
 The timeline loads recorder history only when the card is visible, refreshes every five minutes, and falls back to current states if history is unavailable. Previous days are limited by the recorder retention (`purge_keep_days`, usually 10 days by default); increase it if you need a longer history. The live “In use now” chips appear only for today.
 
+## Usage and cost chart
+
+The Savings page includes a **Usage & cost** card above Monthly bills.
+
+- Bars show billed units per month; pre-solar and post-solar months use different colours.
+- The line shows the actual bill amount.
+- **All / Pre-solar / Post-solar** buttons filter the chart.
+- A dashed marker shows the first post-solar bill.
+- Months without bill data are omitted.
+- Post-solar units are grid import; the bill amount is the actual payable amount.
+
+The chart combines `bills` with the `preSolar` entries, so the 2023–2024 history and the May–October 2025 comparison months appear in one timeline.
+
 ## Solar savings bill entry
 
-The Savings view uses three cards: summary, monthly bills and bill entry. It reads `data/bills.json`. For a fresh public install, copy `data/bills.example.json` to `data/bills.json`; the local seeded file can be based on `reference/Solar_ROI_Analysis.xlsx`.
+The Savings view uses four cards: summary, usage & cost, monthly bills and bill entry. It reads `data/bills.json`. For a fresh public install, copy `data/bills.example.json` to `data/bills.json`; the local seeded file can be based on `reference/Solar_ROI_Analysis.xlsx`.
 
 To save bills from the dashboard, add this to `configuration.yaml`:
 

@@ -155,6 +155,9 @@
               "type": "custom:zee-savings-summary"
             },
             {
+              "type": "custom:zee-bill-chart"
+            },
+            {
               "type": "custom:zee-bill-history"
             },
             {

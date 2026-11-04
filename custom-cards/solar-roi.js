@@ -43,6 +43,19 @@ const nextMonth = (iso) => {
   d.setMonth(d.getMonth() + 1);
   return new Intl.DateTimeFormat("en-GB", { month: "short", year: "2-digit" }).format(d).replace(" ", "-");
 };
+const MONTH_INDEX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+const monthValue = (month) => {
+  const m = /^([A-Za-z]{3})-(\d{2,4})$/.exec(String(month || ""));
+  if (!m) return 0;
+  const index = MONTH_INDEX[m[1].toLowerCase()];
+  if (index === undefined) return 0;
+  const year = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]);
+  return Date.UTC(year, index, 1);
+};
+const dateValue = (bill) => {
+  const dated = Date.parse(bill?.end || bill?.start || "");
+  return Number.isFinite(dated) ? dated : monthValue(bill?.month);
+};
 
 function noSolar(units, tax, tariff = "Unprotected") {
   const u = Math.max(0, Number(units) || 0);
@@ -60,7 +73,7 @@ function calculate(data) {
   const bills = (data?.bills || [])
     .filter((b) => num(b.amount) !== null)
     .slice()
-    .sort((a, b) => String(a.end || a.start || "").localeCompare(String(b.end || b.start || "")));
+    .sort((a, b) => dateValue(a) - dateValue(b));
   const rows = bills.map((b) => {
     const estimate = noSolar(num(b.consumption) || num(b.units), tax, b.tariff || "Unprotected");
     const amount = num(b.amount) ?? 0;
@@ -137,6 +150,16 @@ small,.muted{color:var(--muted);font-size:10px}
 .bar.model i{background:#9ca9b8aa}.bar.actual i{background:#62d9b5}
 .bill small{display:block;margin-top:5px}
 .links{display:flex;gap:6px;margin-top:5px}.links button{font-size:9px;padding:3px 8px;border-radius:8px;border:1px solid #ffffff12;background:none;color:var(--muted);cursor:pointer}
+.head{flex-wrap:wrap}
+.chart-range{display:flex;flex-wrap:wrap;gap:3px;padding:2px;border:1px solid #ffffff10;border-radius:10px;background:#ffffff05}
+.chart-range button{min-height:26px;padding:0 8px;border:0;border-radius:7px;background:none;color:var(--muted);font:inherit;font-size:9px;font-weight:650;cursor:pointer}
+.chart-range button.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.chart-scroll{overflow-x:auto;margin-top:8px;padding-bottom:3px}
+.chart-scroll svg{display:block;height:auto}
+.chart-legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:8px;color:var(--muted);font-size:8px}
+.chart-legend span{display:inline-flex;align-items:center;gap:4px}
+.chart-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.chart-note{font-size:9px;line-height:1.35;color:var(--muted);margin:8px 0 0}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:var(--muted)}
 .form input,.form select,.form textarea{width:100%;min-height:36px;border:1px solid #ffffff12;border-radius:10px;background:#0c1117;color:inherit;padding:7px 8px;font:inherit;font-size:11px}
@@ -225,7 +248,7 @@ class ZeeBillHistory extends SavingsCard {
   render() {
     const m = calculate(this.data);
     const max = Math.max(1, ...m.rows.map((b) => Math.max(b.noSolar, b.amount)));
-    const rows = m.rows.slice(-24).reverse().map((b) => `<div class="bill${b.preSolar ? " pre-solar" : ""}">
+    const rows = m.rows.slice(-30).reverse().map((b) => `<div class="bill${b.preSolar ? " pre-solar" : ""}">
       <div class="bill-head"><b>${esc(b.month)}${b.preSolar ? ' <em class="pre-tag">Pre-solar</em>' : ""}</b><span>${money(b.amount)} · ${esc(b.tariff)}</span></div>
       ${b.preSolar ? "" : `<div class="bar model"><i style="width:${Math.min(100, b.noSolar / max * 100)}%"></i></div>`}
       <div class="bar actual"><i style="width:${Math.min(100, b.amount / max * 100)}%"></i></div>
@@ -242,6 +265,105 @@ class ZeeBillHistory extends SavingsCard {
         if (bill) window.dispatchEvent(new CustomEvent("zee-bill-edit", { detail: bill }));
       };
     });
+  }
+}
+
+function niceMax(value) {
+  if (!Number.isFinite(value) || value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const n = value / power;
+  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+  return step * power;
+}
+
+function shortMoney(value) {
+  return value >= 1000 ? (value / 1000).toFixed(value % 1000 ? 1 : 0) + "k" : String(Math.round(value));
+}
+
+function chartRows(data, model) {
+  const map = new Map();
+  for (const bill of model.rows) map.set(bill.month, bill);
+  for (const bill of data?.preSolar || []) {
+    if (!map.has(bill.month) && num(bill.units) !== null && num(bill.amount) !== null) {
+      map.set(bill.month, { ...bill, preSolar: true, noSolar: null, saved: null });
+    }
+  }
+  return [...map.values()]
+    .filter((bill) => num(bill.units) !== null && num(bill.amount) !== null)
+    .sort((a, b) => monthValue(a.month) - monthValue(b.month));
+}
+
+class ZeeBillChart extends SavingsCard {
+  constructor() {
+    super();
+    this.range = "all";
+  }
+
+  render() {
+    const model = calculate(this.data);
+    const all = chartRows(this.data, model);
+    const rows = this.range === "pre"
+      ? all.filter((bill) => bill.preSolar)
+      : this.range === "post"
+        ? all.filter((bill) => !bill.preSolar)
+        : all;
+    const buttons = [["all", "All"], ["pre", "Pre-solar"], ["post", "Post-solar"]]
+      .map(([key, label]) => `<button type="button" data-range="${key}" class="${this.range === key ? "on" : ""}" aria-pressed="${this.range === key}">${label}</button>`)
+      .join("");
+    this.shell(`<section class="panel">
+      <div class="head"><div><div class="eyebrow">Usage / cost</div><h2>Usage &amp; cost</h2><small>Billed units and actual bill amount</small></div><div class="chart-range">${buttons}</div></div>
+      ${this.chart(rows)}
+      <div class="chart-legend"><span><i style="background:var(--accent)"></i>Pre-solar units</span><span><i style="background:#62d9b5"></i>Post-solar units</span><span><i style="background:var(--primary-text-color);height:2px"></i>Bill amount</span></div>
+      <p class="chart-note">Post-solar units are grid import; the line is the actual bill amount. Months without bill data are omitted.</p>
+    </section>`);
+    this.shadowRoot.querySelectorAll("[data-range]").forEach((button) => {
+      button.onclick = () => {
+        this.range = button.dataset.range;
+        this.render();
+      };
+    });
+  }
+
+  chart(rows) {
+    if (!rows.length) return `<p class="chart-note">No bill data for this range.</p>`;
+    const n = rows.length;
+    const slot = n > 18 ? 30 : 36;
+    const left = 44;
+    const right = 48;
+    const top = 18;
+    const bottom = 34;
+    const width = Math.max(300, left + right + n * slot);
+    const height = 190;
+    const plotW = width - left - right;
+    const plotH = height - top - bottom;
+    const maxUnits = niceMax(Math.max(...rows.map((bill) => num(bill.units) || 0)));
+    const maxCost = niceMax(Math.max(...rows.map((bill) => num(bill.amount) || 0)));
+    const barW = Math.min(17, slot * 0.52);
+    const x = (index) => left + index * slot + slot / 2;
+    const unitY = (value) => top + plotH - (value / maxUnits) * plotH;
+    const costY = (value) => top + plotH - (value / maxCost) * plotH;
+    const grid = [0, 0.5, 1].map((fraction) => {
+      const y = top + plotH - plotH * fraction;
+      return `<line x1="${left}" y1="${y}" x2="${left + plotW}" y2="${y}" stroke="#ffffff12"/>
+        <text x="${left - 5}" y="${y + 3}" text-anchor="end" font-size="7" style="fill:var(--muted)">${Math.round(maxUnits * fraction)}</text>
+        <text x="${left + plotW + 5}" y="${y + 3}" font-size="7" style="fill:var(--muted)">${shortMoney(maxCost * fraction)}</text>`;
+    }).join("");
+    const bars = rows.map((bill, index) => {
+      const units = num(bill.units) || 0;
+      const amount = num(bill.amount) || 0;
+      const paid = num(bill.paid);
+      const y = unitY(units);
+      return `<g><title>${esc(bill.month)}: ${units} units · ${money(amount)}${paid !== null ? " · paid " + money(paid) : ""}</title>
+        <rect x="${x(index) - barW / 2}" y="${y}" width="${barW}" height="${top + plotH - y}" rx="2" style="fill:${bill.preSolar ? "var(--accent)" : "#62d9b5"}"/></g>`;
+    }).join("");
+    const points = rows.map((bill, index) => `${x(index)},${costY(num(bill.amount) || 0)}`).join(" ");
+    const line = `<polyline points="${points}" fill="none" style="stroke:var(--primary-text-color)" stroke-width="1.4" opacity=".75"/>${rows.map((bill, index) => `<circle cx="${x(index)}" cy="${costY(num(bill.amount) || 0)}" r="2" style="fill:var(--primary-text-color)" opacity=".85"/>`).join("")}`;
+    const firstPost = rows.findIndex((bill) => !bill.preSolar);
+    const marker = firstPost > 0
+      ? `<line x1="${left + firstPost * slot}" y1="${top}" x2="${left + firstPost * slot}" y2="${top + plotH}" stroke="#ffffff40" stroke-dasharray="3 3"/><text x="${left + firstPost * slot + 3}" y="${top - 5}" font-size="7" style="fill:var(--muted)">Solar</text>`
+      : "";
+    const labels = rows.map((bill, index) => `<text x="${x(index)}" y="${height - 11}" text-anchor="middle" font-size="7.5" style="fill:var(--muted)">${esc(bill.month)}</text>`).join("");
+    return `<div class="chart-scroll"><svg viewBox="0 0 ${width} ${height}" style="min-width:${width}px;width:100%" role="img" aria-label="Monthly billed units and bill amount">${grid}${marker}${bars}${line}${labels}</svg></div>`;
   }
 }
 
@@ -268,8 +390,8 @@ class ZeeBillEntry extends SavingsCard {
     const last = m.rows.at(-1);
     const edit = this._pendingEdit;
     this._pendingEdit = null;
-    const start = edit?.start || last?.end || "";
-    const end = edit?.end || localDate();
+    const start = edit ? (edit.start || "") : (last?.end || "");
+    const end = edit ? (edit.end || "") : localDate();
     const endTime = edit ? (edit.endTime || "") : localTime();
     const month = edit?.month || nextMonth(start);
     const tariff = edit?.tariff || "Unprotected";
@@ -382,5 +504,6 @@ class ZeeBillEntry extends SavingsCard {
 }
 
 if (!customElements.get("zee-savings-summary")) customElements.define("zee-savings-summary", ZeeSavingsSummary);
+if (!customElements.get("zee-bill-chart")) customElements.define("zee-bill-chart", ZeeBillChart);
 if (!customElements.get("zee-bill-history")) customElements.define("zee-bill-history", ZeeBillHistory);
 if (!customElements.get("zee-bill-entry")) customElements.define("zee-bill-entry", ZeeBillEntry);
