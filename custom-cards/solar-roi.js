@@ -56,29 +56,35 @@ function noSolar(units, tax, tariff = "Unprotected") {
 
 function calculate(data) {
   const tax = num(data?.system?.taxUplift) ?? 0.22;
-  const bills = (data?.bills || []).filter((b) => num(b.amount) !== null);
-  let totalSaved = 0;
+  const solarStart = String(data?.system?.solarStart || "").trim();
+  const bills = (data?.bills || [])
+    .filter((b) => num(b.amount) !== null)
+    .slice()
+    .sort((a, b) => String(a.end || a.start || "").localeCompare(String(b.end || b.start || "")));
   const rows = bills.map((b) => {
     const estimate = noSolar(num(b.consumption) || num(b.units), tax, b.tariff || "Unprotected");
     const amount = num(b.amount) ?? 0;
     const saved = estimate - amount;
-    totalSaved += saved;
-    return { ...b, noSolar: estimate, amount, saved, tariff: b.tariff || "Unprotected" };
+    const preSolar = !!solarStart && String(b.end || b.start || "") < solarStart;
+    return { ...b, noSolar: estimate, amount, saved, preSolar, tariff: b.tariff || "Unprotected" };
   });
+  const postRows = rows.filter((b) => !b.preSolar);
+  const totalSaved = postRows.reduce((a, b) => a + b.saved, 0);
   const cost = num(data?.system?.cost) ?? 1100000;
-  const annual = rows.length ? totalSaved / rows.length * 12 : null;
+  const annual = postRows.length ? totalSaved / postRows.length * 12 : null;
   const pre = (data?.preSolar || []).reduce((a, b) => a + (num(b.amount) || 0), 0);
-  const post = rows.filter((b) => ["May-26", "Jun-26", "Jul-26", "Aug-26", "Sep-26", "Oct-26"].includes(b.month)).reduce((a, b) => a + b.amount, 0);
-  const totalActual = rows.reduce((a, b) => a + b.amount, 0);
-  const totalNoSolar = rows.reduce((a, b) => a + b.noSolar, 0);
-  const range = rows.length ? [monthLabel(rows[0].start), monthLabel(rows.at(-1).end)].filter(Boolean).join(" – ") : "";
+  const post = postRows.filter((b) => ["May-26", "Jun-26", "Jul-26", "Aug-26", "Sep-26", "Oct-26"].includes(b.month)).reduce((a, b) => a + b.amount, 0);
+  const totalActual = postRows.reduce((a, b) => a + b.amount, 0);
+  const totalNoSolar = postRows.reduce((a, b) => a + b.noSolar, 0);
+  const range = postRows.length ? [monthLabel(postRows[0].start), monthLabel(postRows.at(-1).end)].filter(Boolean).join(" – ") : "";
   return {
     rows,
+    postRows,
     totalSaved,
     totalActual,
     totalNoSolar,
     range,
-    recovered: rows.length && cost > 0 ? totalSaved / cost : null,
+    recovered: postRows.length && cost > 0 ? totalSaved / cost : null,
     annual,
     payback: annual && annual > 0 ? cost / annual : null,
     tenYear: annual === null ? null : annual * 10 - cost,
@@ -125,6 +131,8 @@ small,.muted{color:var(--muted);font-size:10px}
 .bill-list{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow:auto;margin-top:10px;padding-right:2px}
 .bill{padding:9px 10px;border-radius:13px;background:#ffffff05;border:1px solid #ffffff08}
 .bill-head{display:flex;justify-content:space-between;gap:8px;font-size:10px}.bill-head b{font-size:11px}
+.bill.pre-solar{opacity:.86}
+.pre-tag{font-style:normal;font-size:7px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid #ffffff14;border-radius:5px;padding:1px 4px;font-weight:650}
 .bar{height:4px;border-radius:4px;background:#ffffff0e;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:4px}
 .bar.model i{background:#9ca9b8aa}.bar.actual i{background:#62d9b5}
 .bill small{display:block;margin-top:5px}
@@ -193,14 +201,14 @@ class ZeeSavingsSummary extends SavingsCard {
     const m = calculate(this.data);
     const progress = Math.min(100, (m.recovered || 0) * 100);
     this.shell(`<section class="panel hero">
-      <div class="head"><div><div class="eyebrow">Solar / ROI</div><h2>Savings</h2><small>${m.rows.length} billing cycles${m.range ? ` · ${esc(m.range)}` : ""}</small></div><div class="system"><small>System cost</small><strong>${money(m.cost)}</strong></div></div>
+      <div class="head"><div><div class="eyebrow">Solar / ROI</div><h2>Savings</h2><small>${m.postRows.length} billing cycles${m.range ? ` · ${esc(m.range)}` : ""}</small></div><div class="system"><small>System cost</small><strong>${money(m.cost)}</strong></div></div>
       <div class="facts">
         <div class="fact"><small>Saved to date</small><strong>${money(m.totalSaved)}</strong></div>
         <div class="fact" title="Saved to date ÷ system cost"><small>ROI</small><strong>${pct(m.recovered)}</strong></div>
         <div class="fact"><small>Annualised savings</small><strong>${money(m.annual)}</strong></div>
         <div class="fact"><small>Simple payback</small><strong>${m.payback === null ? "—" : m.payback.toFixed(1) + " yr"}</strong></div>
       </div>
-      <div class="totals-head"><span>Since installation</span><span>${m.rows.length} cycles</span></div>
+      <div class="totals-head"><span>Since installation</span><span>${m.postRows.length} cycles</span></div>
       <div class="totals">
         <div><small>Actual bills</small><b>${money(m.totalActual)}</b></div>
         <div><small>Without solar (est.)</small><b>${money(m.totalNoSolar)}</b></div>
@@ -217,11 +225,11 @@ class ZeeBillHistory extends SavingsCard {
   render() {
     const m = calculate(this.data);
     const max = Math.max(1, ...m.rows.map((b) => Math.max(b.noSolar, b.amount)));
-    const rows = m.rows.slice(-12).reverse().map((b) => `<div class="bill">
-      <div class="bill-head"><b>${esc(b.month)}</b><span>${money(b.amount)} · ${esc(b.tariff)}</span></div>
-      <div class="bar model"><i style="width:${Math.min(100, b.noSolar / max * 100)}%"></i></div>
+    const rows = m.rows.slice(-24).reverse().map((b) => `<div class="bill${b.preSolar ? " pre-solar" : ""}">
+      <div class="bill-head"><b>${esc(b.month)}${b.preSolar ? ' <em class="pre-tag">Pre-solar</em>' : ""}</b><span>${money(b.amount)} · ${esc(b.tariff)}</span></div>
+      ${b.preSolar ? "" : `<div class="bar model"><i style="width:${Math.min(100, b.noSolar / max * 100)}%"></i></div>`}
       <div class="bar actual"><i style="width:${Math.min(100, b.amount / max * 100)}%"></i></div>
-      <small>Est. no-solar ${money(b.noSolar)} · saved ${money(b.saved)} (${b.noSolar ? (b.saved / b.noSolar * 100).toFixed(1) : "—"}%)</small>
+      <small>${b.preSolar ? `Pre-solar bill · ${money(b.amount)}` : `Est. no-solar ${money(b.noSolar)} · saved ${money(b.saved)} (${b.noSolar ? (b.saved / b.noSolar * 100).toFixed(1) : "—"}%)`}</small>
       <div class="links"><button type="button" data-edit="${esc(b.month)}">Edit</button></div>
     </div>`).join("");
     this.shell(`<section class="panel">

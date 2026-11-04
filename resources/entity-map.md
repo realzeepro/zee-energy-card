@@ -92,6 +92,7 @@ The Haier 538 IOT integration exposes temperature, targets, mode and door states
 | Bill history | `data/bills.json` |
 | Generation / consumption / import / export | Recorder statistics for `sensor.goodwe_today_*` |
 | Tariff | HAZECO A-1 whole-bill slabs plus the 22% uplift from the workbook |
+| Solar start | `system.solarStart` in `data/bills.json`; earlier bills are shown as pre-solar but excluded from ROI |
 
 ## Not mapped
 

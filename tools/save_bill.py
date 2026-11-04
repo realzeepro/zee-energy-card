@@ -73,6 +73,7 @@ def main():
                 "tariff": "HAZECO A-1 Residential",
                 "taxUplift": 0.22,
                 "currency": "PKR",
+                "solarStart": "",
             },
             "bills": [],
             "preSolar": [],

@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=48` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=49` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -126,7 +126,11 @@ The **No-solar tariff** selector accepts `Unprotected` (default), `Protected` or
 
 If the recorder does not cover the period, enter the SEMS values manually.
 
-The summary card shows the actual billed total, the estimated no-solar total for the same cycles, total savings and simple ROI for the full post-install period. Savings use the HAZECO whole-bill slabs, the selected no-solar tariff assumption, and the 22% tax uplift from the workbook. The actual bill amount is used as the real cost. `bills.json` is served under `/local`, so do not put account numbers or sensitive notes in it. Keep your personal `data/bills.json` out of public source control if it contains actual bill amounts; the seeded copy is for local deployment.
+The summary card shows the actual billed total, the estimated no-solar total for the same cycles, total savings and simple ROI for the full post-install period. Savings use the HAZECO whole-bill slabs, the selected no-solar tariff assumption, and the 22% tax uplift from the workbook. The actual bill amount is used as the real cost.
+
+Set `system.solarStart` in `data/bills.json` to the installation/start date, for example `"2025-11-22"`. Bills ending before that date are shown in Monthly bills with a **Pre-solar** tag, but are excluded from actual totals, savings, ROI, annualised savings, payback and 10-year net. The example file leaves `solarStart` empty, which treats every bill as post-solar.
+
+`bills.json` is served under `/local`, so do not put account numbers or sensitive notes in it. Keep your personal `data/bills.json` out of public source control if it contains actual bill amounts; the seeded copy is for local deployment.
 
 Re-paste `dashboard/zee-energy-dashboard.yaml` after updating so the latest views, cards and nav are added. On phones the Savings tab is at the end of the horizontally scrollable nav; swipe the nav to reveal it.
 
