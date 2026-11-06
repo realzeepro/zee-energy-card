@@ -159,7 +159,14 @@ small,.muted{color:var(--muted);font-size:10px}
 .chart-range{display:flex;flex-wrap:wrap;gap:3px;padding:2px;border:1px solid #ffffff10;border-radius:10px;background:#ffffff05}
 .chart-range button{min-height:26px;padding:0 8px;border:0;border-radius:7px;background:none;color:var(--muted);font:inherit;font-size:9px;font-weight:650;cursor:pointer}
 .chart-range button.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
-.chart-scroll{overflow-x:auto;margin-top:8px;padding-bottom:3px}
+.chart-frame{display:flex;align-items:stretch;margin-top:8px}
+.chart-axis{position:relative;flex:none;width:36px;color:var(--muted);font-size:7px;pointer-events:none}
+.chart-axis.right{width:42px}
+.chart-axis span{position:absolute;transform:translateY(-50%);white-space:nowrap}
+.chart-axis.left span{right:0}
+.chart-axis.right span{left:0}
+.chart-scroll{overflow-x:auto;overflow-y:hidden;flex:1;min-width:0;scrollbar-width:none}
+.chart-scroll::-webkit-scrollbar{display:none}
 .chart-scroll svg{display:block;height:auto}
 .chart-legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:8px;color:var(--muted);font-size:8px}
 .chart-legend span{display:inline-flex;align-items:center;gap:4px}
@@ -336,8 +343,7 @@ class ZeeBillChart extends SavingsCard {
       <div class="head"><div><div class="eyebrow">Usage / cost</div><h2>Usage &amp; cost</h2><small>Billed units, total house use and actual bill amount</small></div><div class="chart-range">${buttons}</div></div>
       ${this.chart(rows)}
       <div class="bill-detail" id="bill-detail">${this.detailHtml(this.selected)}</div>
-      <div class="chart-legend"><span><i style="background:var(--accent)"></i>Pre-solar billed</span><span><i style="background:#62d9b5"></i>Post-solar billed</span><span><i style="background:#8be8c7"></i>Solar-covered</span><span><i style="background:var(--primary-text-color);height:2px"></i>Bill amount</span></div>
-      <p class="chart-note">Post-solar bars show total house use: the solid part is billed grid units and the light part is solar-covered. Pre-solar bars are all billed. Tap a month for details.</p>
+      <div class="chart-legend"><span><i style="background:var(--accent)"></i>Pre-solar billed</span><span><i style="background:#e46b6b"></i>Post-solar billed</span><span><i style="background:#62d9b5"></i>Solar-covered</span><span><i style="background:var(--primary-text-color);height:2px"></i>Bill amount</span></div>
     </section>`);
     this.bind();
   }
@@ -407,29 +413,33 @@ class ZeeBillChart extends SavingsCard {
   chart(rows) {
     if (!rows.length) return `<p class="chart-note">No bill data for this range.</p>`;
     const n = rows.length;
-    const slot = n > 18 ? 30 : 36;
-    const left = 44;
-    const right = 48;
     const top = 18;
     const bottom = 34;
-    const width = Math.max(300, left + right + n * slot);
     const height = 190;
-    const plotW = width - left - right;
+    const width = Math.max(560, n * (n > 18 ? 30 : 36));
+    const slot = width / n;
     const plotH = height - top - bottom;
     const maxUnits = niceMax(Math.max(...rows.map((bill) => {
       const units = num(bill.units) || 0;
       return Math.max(units, num(bill.consumption) ?? units);
     })));
     const maxCost = niceMax(Math.max(...rows.map((bill) => num(bill.amount) || 0)));
-    const barW = Math.min(17, slot * 0.52);
-    const x = (index) => left + index * slot + slot / 2;
+    const barW = Math.min(20, slot * 0.5);
+    const x = (index) => index * slot + slot / 2;
     const unitY = (value) => top + plotH - (value / maxUnits) * plotH;
     const costY = (value) => top + plotH - (value / maxCost) * plotH;
+    const axisY = (fraction) => ({ y: top + plotH - plotH * fraction, value: fraction });
+    const leftAxis = `<div class="chart-axis left">${[1, 0.5, 0].map((fraction) => {
+      const item = axisY(fraction);
+      return `<span style="top:${(item.y / height * 100).toFixed(2)}%">${Math.round(maxUnits * item.value)}</span>`;
+    }).join("")}</div>`;
+    const rightAxis = `<div class="chart-axis right">${[1, 0.5, 0].map((fraction) => {
+      const item = axisY(fraction);
+      return `<span style="top:${(item.y / height * 100).toFixed(2)}%">${shortMoney(maxCost * item.value)}</span>`;
+    }).join("")}</div>`;
     const grid = [0, 0.5, 1].map((fraction) => {
       const y = top + plotH - plotH * fraction;
-      return `<line x1="${left}" y1="${y}" x2="${left + plotW}" y2="${y}" stroke="#ffffff12"/>
-        <text x="${left - 5}" y="${y + 3}" text-anchor="end" font-size="7" style="fill:var(--muted)">${Math.round(maxUnits * fraction)}</text>
-        <text x="${left + plotW + 5}" y="${y + 3}" font-size="7" style="fill:var(--muted)">${shortMoney(maxCost * fraction)}</text>`;
+      return `<line x1="0" y1="${y}" x2="${width}" y2="${y}" stroke="#ffffff12"/>`;
     }).join("");
     const bars = rows.map((bill, index) => {
       const units = num(bill.units) || 0;
@@ -443,19 +453,19 @@ class ZeeBillChart extends SavingsCard {
       const title = `${bill.month}: ${units.toFixed(1)} kWh billed · ${total.toFixed(1)} kWh total${self > 0 ? ` · ${self.toFixed(1)} kWh solar-covered` : ""} · ${money(amount)}${paid !== null ? " · paid " + money(paid) : ""}`;
       return `<g class="bar-group${selected ? " selected" : ""}" data-month="${esc(bill.month)}" tabindex="0" role="button" aria-label="${esc(title)}">
         <title>${esc(title)}</title>
-        <rect class="hit" x="${left + index * slot}" y="${top}" width="${slot}" height="${plotH}"/>
-        ${self > 0 ? `<rect class="billbar" x="${x(index) - barW / 2}" y="${totalY}" width="${barW}" height="${Math.max(0, billedY - totalY)}" rx="2" style="fill:#8be8c7"/>` : ""}
-        <rect class="billbar" x="${x(index) - barW / 2}" y="${billedY}" width="${barW}" height="${Math.max(0, top + plotH - billedY)}" rx="2" style="fill:${bill.preSolar ? "var(--accent)" : "#62d9b5"}"/>
+        <rect class="hit" x="${index * slot}" y="${top}" width="${slot}" height="${plotH}"/>
+        ${self > 0 ? `<rect class="billbar" x="${x(index) - barW / 2}" y="${totalY}" width="${barW}" height="${Math.max(0, billedY - totalY)}" rx="2" style="fill:#62d9b5"/>` : ""}
+        <rect class="billbar" x="${x(index) - barW / 2}" y="${billedY}" width="${barW}" height="${Math.max(0, top + plotH - billedY)}" rx="2" style="fill:${bill.preSolar ? "var(--accent)" : "#e46b6b"}"/>
       </g>`;
     }).join("");
     const points = rows.map((bill, index) => `${x(index)},${costY(num(bill.amount) || 0)}`).join(" ");
     const line = `<polyline points="${points}" fill="none" style="stroke:var(--primary-text-color)" stroke-width="1.4" opacity=".75"/>${rows.map((bill, index) => `<circle cx="${x(index)}" cy="${costY(num(bill.amount) || 0)}" r="2" style="fill:var(--primary-text-color)" opacity=".85"/>`).join("")}`;
     const firstPost = rows.findIndex((bill) => !bill.preSolar);
     const marker = firstPost > 0
-      ? `<line x1="${left + firstPost * slot}" y1="${top}" x2="${left + firstPost * slot}" y2="${top + plotH}" stroke="#ffffff40" stroke-dasharray="3 3"/><text x="${left + firstPost * slot + 3}" y="${top - 5}" font-size="7" style="fill:var(--muted)">Solar</text>`
+      ? `<line x1="${firstPost * slot}" y1="${top}" x2="${firstPost * slot}" y2="${top + plotH}" stroke="#ffffff40" stroke-dasharray="3 3"/><text x="${firstPost * slot + 3}" y="${top - 5}" font-size="7" style="fill:var(--muted)">Solar</text>`
       : "";
     const labels = rows.map((bill, index) => `<text x="${x(index)}" y="${height - 11}" text-anchor="middle" font-size="7.5" style="fill:var(--muted)">${esc(bill.month)}</text>`).join("");
-    return `<div class="chart-scroll"><svg viewBox="0 0 ${width} ${height}" style="min-width:${width}px;width:100%" role="img" aria-label="Monthly billed units, total house use and bill amount">${grid}${marker}${bars}${line}${labels}</svg></div>`;
+    return `<div class="chart-frame">${leftAxis}<div class="chart-scroll"><svg viewBox="0 0 ${width} ${height}" style="width:100%;min-width:${width}px;height:auto" role="img" aria-label="Monthly billed units, total house use and bill amount">${grid}${marker}${bars}${line}${labels}</svg></div>${rightAxis}</div>`;
   }
 }
 
