@@ -465,7 +465,7 @@ class ZeeBillChart extends SavingsCard {
       ? `<line x1="${firstPost * slot}" y1="${top}" x2="${firstPost * slot}" y2="${top + plotH}" stroke="#ffffff40" stroke-dasharray="3 3"/><text x="${firstPost * slot + 3}" y="${top - 5}" font-size="7" style="fill:var(--muted)">Solar</text>`
       : "";
     const labels = rows.map((bill, index) => `<text x="${x(index)}" y="${height - 11}" text-anchor="middle" font-size="7.5" style="fill:var(--muted)">${esc(bill.month)}</text>`).join("");
-    return `<div class="chart-frame">${leftAxis}<div class="chart-scroll"><svg viewBox="0 0 ${width} ${height}" style="width:100%;min-width:${width}px;height:auto" role="img" aria-label="Monthly billed units, total house use and bill amount">${grid}${marker}${bars}${line}${labels}</svg></div>${rightAxis}</div>`;
+    return `<div class="chart-frame">${leftAxis}<div class="chart-scroll"><svg viewBox="0 0 ${width} ${height}" style="width:${width}px;height:${height}px" role="img" aria-label="Monthly billed units, total house use and bill amount">${grid}${marker}${bars}${line}${labels}</svg></div>${rightAxis}</div>`;
   }
 }
 
