@@ -18,7 +18,7 @@ Phone navigation (icon bar, hamburger opens the HA sidebar, hide/show button):
 
 | View | What it shows |
 |---|---|
-| Home | Weather-reactive house scene, live insight ribbon, forecast, live power |
+| Home | Weather-reactive house scene, live insight ribbon, forecast, live power, parameter update time |
 | Energy | Flow map with inverter load, power metrics with SOC and period controls, energy statistics, battery and PV panels |
 | Savings | Solar ROI, actual vs no-solar totals, payback, usage/cost chart, monthly bill comparison and bill entry |
 | Cameras | Four DVR channels with motion indicators |
@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=55` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=56` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.

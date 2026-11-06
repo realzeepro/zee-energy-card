@@ -373,32 +373,41 @@ class ZeeBillChart extends SavingsCard {
   bindChartDrag() {
     const scroller = this.shadowRoot.querySelector(".chart-scroll");
     if (!scroller) return;
+    let pending = false;
     let dragging = false;
     let moved = false;
+    let pointerId = null;
     let startX = 0;
     let startScroll = 0;
     scroller.addEventListener("pointerdown", (event) => {
       if (event.pointerType !== "mouse" || event.button !== 0) return;
-      dragging = true;
+      pending = true;
+      dragging = false;
       moved = false;
+      pointerId = event.pointerId;
       startX = event.clientX;
       startScroll = scroller.scrollLeft;
-      scroller.classList.add("dragging");
-      scroller.setPointerCapture?.(event.pointerId);
     });
     scroller.addEventListener("pointermove", (event) => {
-      if (!dragging) return;
+      if (!pending) return;
       const delta = event.clientX - startX;
-      if (Math.abs(delta) > 4) moved = true;
-      if (!moved) return;
+      if (!moved && Math.abs(delta) <= 4) return;
+      if (!dragging) {
+        dragging = true;
+        moved = true;
+        scroller.classList.add("dragging");
+        scroller.setPointerCapture?.(pointerId);
+      }
       event.preventDefault();
       scroller.scrollLeft = startScroll - delta;
     });
     const stop = (event) => {
-      if (!dragging) return;
+      if (dragging) {
+        scroller.classList.remove("dragging");
+        scroller.releasePointerCapture?.(pointerId);
+      }
+      pending = false;
       dragging = false;
-      scroller.classList.remove("dragging");
-      scroller.releasePointerCapture?.(event.pointerId);
     };
     scroller.addEventListener("pointerup", stop);
     scroller.addEventListener("pointercancel", stop);

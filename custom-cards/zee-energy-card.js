@@ -16,7 +16,7 @@ import "./house-scene.js?v=27";
 import "./house-weather.js?v=27";
 import "./house-weather-variant.js?v=12";
 import "./power-metrics.js?v=13";
-import "./solar-roi.js?v=12";
+import "./solar-roi.js?v=13";
 import "./appliance-usage.js?v=3";
 const CSS = `
 :host{display:block;font-family:Nunito,ui-rounded,system-ui,sans-serif;color:var(--primary-text-color,#e9edf0);--muted:var(--secondary-text-color,#909a9e);--base:var(--card-background-color,#1b2025);--accent:var(--myhome-accent,#d5ab6c)}
@@ -38,6 +38,7 @@ h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .facts.compact .fact strong{font-size:15px}
 .plist{display:flex;flex-direction:column;gap:18px}
 .psec h3{margin:0 0 2px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:750}
+.head h3{margin:4px 0 0;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:750}
 .appliances{display:flex;flex-direction:column;gap:12px;margin-top:10px}
 .pgroup{padding:8px 12px 2px;border-radius:16px;background:color-mix(in srgb,var(--base) 72%,transparent);border:1px solid color-mix(in srgb,var(--accent) 18%,transparent)}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}.phead h3{margin:0}.phead-thumb{width:30px;height:30px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 4px #0004)}.psub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px;padding-top:4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:750}.psub-thumb{width:28px;height:28px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 4px #0004)}
@@ -181,10 +182,11 @@ class ZeePage extends HTMLElement {
   more(id) {
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
   }
-  shell(title, eyebrow, body, image, thumb) {
+  shell(title, eyebrow, body, image, thumb, titleHtml) {
     const banner = image ? `<div class="banner" style="--banner:url('${esc(image)}')"></div>` : "";
     const thumbImg = thumb ? `<img class="device-thumb" src="${esc(thumb)}" alt="">` : "";
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><section class="panel">${banner}<div class="head"><div><div class="eyebrow">${esc(eyebrow)}</div><h2>${esc(title)}</h2></div>${thumbImg}</div>${body}</section>`;
+    const heading = titleHtml || `<h2>${esc(title)}</h2>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><section class="panel">${banner}<div class="head"><div><div class="eyebrow">${esc(eyebrow)}</div>${heading}</div>${thumbImg}</div>${body}</section>`;
   }
 }
 
@@ -204,7 +206,10 @@ function sensorMatch(hass, test) {
 
 class ZeeLive extends ZeePage {
   rows(items) {
-    return items.filter(Boolean).map(([name, id, kind]) => `<button class="prow" type="button" data-id="${esc(id)}"><span>${esc(name)}</span><strong>${esc(paramValue(this._hass, id, kind))}</strong></button>`).join("");
+    return items.filter(Boolean).map(([name, id, kind]) => {
+      if (id) this._ids?.add(id);
+      return `<button class="prow" type="button" data-id="${esc(id)}"><span>${esc(name)}</span><strong>${esc(paramValue(this._hass, id, kind))}</strong></button>`;
+    }).join("");
   }
   psub(title, thumb) {
     return `<div class="psub"><span>${esc(title)}</span>${thumb ? `<img class="psub-thumb" src="${esc(thumb)}" alt="">` : ""}</div>`;
@@ -216,8 +221,23 @@ class ZeeLive extends ZeePage {
     const heading = sub ? this.psub(title, thumb) : `<div class="phead"><h3>${esc(title)}</h3>${thumb ? `<img class="phead-thumb" src="${esc(thumb)}" alt="">` : ""}</div>`;
     return `<section class="${tag}">${heading}${body}</section>`;
   }
+  updatedAt() {
+    const times = [...(this._ids || [])].map((id) => {
+      const state = stateOf(this._hass, id);
+      const value = Date.parse(state?.last_updated || state?.last_changed || "");
+      return Number.isFinite(value) ? value : null;
+    }).filter((value) => value !== null);
+    if (!times.length) return { label: "Updated —", full: "No update timestamp" };
+    const date = new Date(Math.max(...times));
+    const zone = this._hass?.config?.time_zone || undefined;
+    const clock = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(date);
+    const full = new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(date);
+    return { label: `Updated ${clock}`, full };
+  }
+
   render() {
     if (!this._hass) return;
+    this._ids = new Set();
     const h = this._hass;
     const plugFreq = sensorMatch(h, (id) => id.includes("ac_smart_plug") && id.includes("freq"));
     const ac = mideaAc(h);
@@ -279,7 +299,7 @@ class ZeeLive extends ZeePage {
         showHeatMode ? ["Mode", WATER_HEATER, "skip"] : null,
       ].filter(Boolean))}</section>` : "",
     ].join("");
-    this.shell("Live parameter", "House", `<div class="plist">
+    const body = `<div class="plist">
       ${this.block("Inverter", [
         ["Air temp", "sensor.goodwe_inverter_temperature_air", 1],
         ["Rad temp", "sensor.goodwe_inverter_temperature_radiator", 1],
@@ -323,7 +343,9 @@ class ZeeLive extends ZeePage {
         ["Package temp", "sensor.localhost_package_id_0_temperature", 1],
       ], false, "/local/zee-energy-card/images/devices/system.png")}
       <section class="psec"><h3>Appliances</h3><div class="appliances">${appliances}</div></section>
-    </div>`);
+    </div>`;
+    const stamp = this.updatedAt();
+    this.shell("", "House", body, undefined, undefined, `<h3 title="${esc(stamp.full)}">${esc(stamp.label)}</h3>`);
     this.shadowRoot.querySelectorAll("[data-id]").forEach((button) => {
       const id = button.dataset.id;
       const strong = button.querySelector("strong");
