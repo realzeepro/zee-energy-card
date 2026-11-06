@@ -43,6 +43,11 @@ const nextMonth = (iso) => {
   d.setMonth(d.getMonth() + 1);
   return new Intl.DateTimeFormat("en-GB", { month: "short", year: "2-digit" }).format(d).replace(" ", "-");
 };
+const fmtDate = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso + "T12:00:00");
+  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(d);
+};
 const MONTH_INDEX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 const monthValue = (month) => {
   const m = /^([A-Za-z]{3})-(\d{2,4})$/.exec(String(month || ""));
@@ -160,6 +165,19 @@ small,.muted{color:var(--muted);font-size:10px}
 .chart-legend span{display:inline-flex;align-items:center;gap:4px}
 .chart-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
 .chart-note{font-size:9px;line-height:1.35;color:var(--muted);margin:8px 0 0}
+.bar-group{cursor:pointer}
+.bar-group .hit{fill:transparent;pointer-events:all}
+.bar-group:focus{outline:none}
+.bar-group.selected rect.billbar{stroke:var(--primary-text-color);stroke-width:1.3}
+.bill-detail{margin-top:10px;padding:11px;border-radius:14px;background:#ffffff05;border:1px solid #ffffff0b}
+.bill-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.bill-detail-head b{font-size:12px;font-weight:680}
+.bill-detail-head small{display:block;color:var(--muted);font-size:9px;margin-top:2px}
+.bill-detail-head button{width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:7px;background:#ffffff08;color:var(--muted);font:inherit;font-size:15px;line-height:1;cursor:pointer}
+.bill-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;margin-top:9px}
+.bill-detail-grid small{display:block;color:var(--muted);font-size:8px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.bill-detail-grid strong{display:block;font-size:10px;font-weight:650;line-height:1.25}
+.detail-hint{font-size:9px;color:var(--muted);margin:8px 0 0}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:var(--muted)}
 .form input,.form select,.form textarea{width:100%;min-height:36px;border:1px solid #ffffff12;border-radius:10px;background:#0c1117;color:inherit;padding:7px 8px;font:inherit;font-size:11px}
@@ -297,31 +315,93 @@ class ZeeBillChart extends SavingsCard {
   constructor() {
     super();
     this.range = "all";
+    this.selected = null;
+    this.allRows = [];
   }
 
   render() {
     const model = calculate(this.data);
     const all = chartRows(this.data, model);
+    this.allRows = all;
     const rows = this.range === "pre"
       ? all.filter((bill) => bill.preSolar)
       : this.range === "post"
         ? all.filter((bill) => !bill.preSolar)
         : all;
+    if (this.selected && !rows.some((bill) => bill.month === this.selected)) this.selected = null;
     const buttons = [["all", "All"], ["pre", "Pre-solar"], ["post", "Post-solar"]]
       .map(([key, label]) => `<button type="button" data-range="${key}" class="${this.range === key ? "on" : ""}" aria-pressed="${this.range === key}">${label}</button>`)
       .join("");
     this.shell(`<section class="panel">
-      <div class="head"><div><div class="eyebrow">Usage / cost</div><h2>Usage &amp; cost</h2><small>Billed units and actual bill amount</small></div><div class="chart-range">${buttons}</div></div>
+      <div class="head"><div><div class="eyebrow">Usage / cost</div><h2>Usage &amp; cost</h2><small>Billed units, total house use and actual bill amount</small></div><div class="chart-range">${buttons}</div></div>
       ${this.chart(rows)}
-      <div class="chart-legend"><span><i style="background:var(--accent)"></i>Pre-solar units</span><span><i style="background:#62d9b5"></i>Post-solar units</span><span><i style="background:var(--primary-text-color);height:2px"></i>Bill amount</span></div>
-      <p class="chart-note">Post-solar units are grid import; the line is the actual bill amount. Months without bill data are omitted.</p>
+      <div class="bill-detail" id="bill-detail">${this.detailHtml(this.selected)}</div>
+      <div class="chart-legend"><span><i style="background:var(--accent)"></i>Pre-solar billed</span><span><i style="background:#62d9b5"></i>Post-solar billed</span><span><i style="background:#8be8c7"></i>Solar-covered</span><span><i style="background:var(--primary-text-color);height:2px"></i>Bill amount</span></div>
+      <p class="chart-note">Post-solar bars show total house use: the solid part is billed grid units and the light part is solar-covered. Pre-solar bars are all billed. Tap a month for details.</p>
     </section>`);
+    this.bind();
+  }
+
+  bind() {
     this.shadowRoot.querySelectorAll("[data-range]").forEach((button) => {
       button.onclick = () => {
         this.range = button.dataset.range;
+        this.selected = null;
         this.render();
       };
     });
+    this.shadowRoot.querySelectorAll("[data-month]").forEach((group) => {
+      group.addEventListener("click", () => this.selectMonth(group.dataset.month));
+      group.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        this.selectMonth(group.dataset.month);
+      });
+    });
+  }
+
+  selectMonth(month) {
+    this.selected = month;
+    this.shadowRoot.querySelectorAll("[data-month]").forEach((group) => {
+      group.classList.toggle("selected", group.dataset.month === month);
+    });
+    const detail = this.shadowRoot.querySelector("#bill-detail");
+    if (detail) {
+      detail.innerHTML = this.detailHtml(month);
+      detail.querySelector("#detail-close")?.addEventListener("click", () => this.selectMonth(null));
+    }
+  }
+
+  detailHtml(month) {
+    if (!month) return `<p class="detail-hint">Tap a month to see bill and consumption details.</p>`;
+    const bill = this.allRows.find((item) => item.month === month);
+    if (!bill) return `<p class="detail-hint">No details for this month.</p>`;
+    const units = num(bill.units);
+    const total = num(bill.consumption) ?? units;
+    const self = total !== null && units !== null ? Math.max(0, total - units) : null;
+    const amount = num(bill.amount);
+    const paid = num(bill.paid);
+    const cycle = bill.start && bill.end ? `${fmtDate(bill.start)} – ${fmtDate(bill.end)}` : "Reading dates not recorded";
+    const items = [
+      ["Billed units", units === null ? "—" : units.toFixed(1) + " kWh"],
+      ["Total house use", total === null ? "—" : total.toFixed(1) + " kWh"],
+      ...(bill.preSolar ? [] : [
+        ["Solar-covered (est.)", self === null ? "—" : self.toFixed(1) + " kWh"],
+        ["Generation", num(bill.generation) === null ? "—" : num(bill.generation).toFixed(1) + " kWh"],
+        ["Grid import", num(bill.import) === null ? "—" : num(bill.import).toFixed(1) + " kWh"],
+        ["Grid export", num(bill.export) === null ? "—" : num(bill.export).toFixed(1) + " kWh"],
+      ]),
+      ["Bill amount", money(amount)],
+      ["Paid", paid === null ? "—" : money(paid)],
+      ["Reading date", bill.end ? fmtDate(bill.end) : "Not recorded"],
+      ["Reading time", bill.endTime || "Not recorded"],
+      ["Meter", bill.previousReading !== null && bill.previousReading !== undefined && bill.presentReading !== null && bill.presentReading !== undefined
+        ? `${Math.round(bill.previousReading).toLocaleString("en-US")} → ${Math.round(bill.presentReading).toLocaleString("en-US")}`
+        : "Not recorded"],
+      ["Tariff", bill.tariff || "—"],
+    ];
+    return `<div class="bill-detail-head"><div><b>${esc(bill.month)}</b><small>${esc(cycle)}</small></div><button type="button" id="detail-close" aria-label="Close bill details">×</button></div>
+      <div class="bill-detail-grid">${items.map(([label, value]) => `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`).join("")}</div>`;
   }
 
   chart(rows) {
@@ -336,7 +416,10 @@ class ZeeBillChart extends SavingsCard {
     const height = 190;
     const plotW = width - left - right;
     const plotH = height - top - bottom;
-    const maxUnits = niceMax(Math.max(...rows.map((bill) => num(bill.units) || 0)));
+    const maxUnits = niceMax(Math.max(...rows.map((bill) => {
+      const units = num(bill.units) || 0;
+      return Math.max(units, num(bill.consumption) ?? units);
+    })));
     const maxCost = niceMax(Math.max(...rows.map((bill) => num(bill.amount) || 0)));
     const barW = Math.min(17, slot * 0.52);
     const x = (index) => left + index * slot + slot / 2;
@@ -350,11 +433,20 @@ class ZeeBillChart extends SavingsCard {
     }).join("");
     const bars = rows.map((bill, index) => {
       const units = num(bill.units) || 0;
+      const total = num(bill.consumption) ?? units;
+      const self = Math.max(0, total - units);
       const amount = num(bill.amount) || 0;
       const paid = num(bill.paid);
-      const y = unitY(units);
-      return `<g><title>${esc(bill.month)}: ${units} units · ${money(amount)}${paid !== null ? " · paid " + money(paid) : ""}</title>
-        <rect x="${x(index) - barW / 2}" y="${y}" width="${barW}" height="${top + plotH - y}" rx="2" style="fill:${bill.preSolar ? "var(--accent)" : "#62d9b5"}"/></g>`;
+      const totalY = unitY(total);
+      const billedY = unitY(units);
+      const selected = bill.month === this.selected;
+      const title = `${bill.month}: ${units.toFixed(1)} kWh billed · ${total.toFixed(1)} kWh total${self > 0 ? ` · ${self.toFixed(1)} kWh solar-covered` : ""} · ${money(amount)}${paid !== null ? " · paid " + money(paid) : ""}`;
+      return `<g class="bar-group${selected ? " selected" : ""}" data-month="${esc(bill.month)}" tabindex="0" role="button" aria-label="${esc(title)}">
+        <title>${esc(title)}</title>
+        <rect class="hit" x="${left + index * slot}" y="${top}" width="${slot}" height="${plotH}"/>
+        ${self > 0 ? `<rect class="billbar" x="${x(index) - barW / 2}" y="${totalY}" width="${barW}" height="${Math.max(0, billedY - totalY)}" rx="2" style="fill:#8be8c7"/>` : ""}
+        <rect class="billbar" x="${x(index) - barW / 2}" y="${billedY}" width="${barW}" height="${Math.max(0, top + plotH - billedY)}" rx="2" style="fill:${bill.preSolar ? "var(--accent)" : "#62d9b5"}"/>
+      </g>`;
     }).join("");
     const points = rows.map((bill, index) => `${x(index)},${costY(num(bill.amount) || 0)}`).join(" ");
     const line = `<polyline points="${points}" fill="none" style="stroke:var(--primary-text-color)" stroke-width="1.4" opacity=".75"/>${rows.map((bill, index) => `<circle cx="${x(index)}" cy="${costY(num(bill.amount) || 0)}" r="2" style="fill:var(--primary-text-color)" opacity=".85"/>`).join("")}`;
@@ -363,7 +455,7 @@ class ZeeBillChart extends SavingsCard {
       ? `<line x1="${left + firstPost * slot}" y1="${top}" x2="${left + firstPost * slot}" y2="${top + plotH}" stroke="#ffffff40" stroke-dasharray="3 3"/><text x="${left + firstPost * slot + 3}" y="${top - 5}" font-size="7" style="fill:var(--muted)">Solar</text>`
       : "";
     const labels = rows.map((bill, index) => `<text x="${x(index)}" y="${height - 11}" text-anchor="middle" font-size="7.5" style="fill:var(--muted)">${esc(bill.month)}</text>`).join("");
-    return `<div class="chart-scroll"><svg viewBox="0 0 ${width} ${height}" style="min-width:${width}px;width:100%" role="img" aria-label="Monthly billed units and bill amount">${grid}${marker}${bars}${line}${labels}</svg></div>`;
+    return `<div class="chart-scroll"><svg viewBox="0 0 ${width} ${height}" style="min-width:${width}px;width:100%" role="img" aria-label="Monthly billed units, total house use and bill amount">${grid}${marker}${bars}${line}${labels}</svg></div>`;
   }
 }
 

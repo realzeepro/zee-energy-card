@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=51` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=52` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -94,8 +94,10 @@ The timeline loads recorder history only when the card is visible, refreshes eve
 
 The Savings page includes a **Usage & cost** card above Monthly bills.
 
-- Bars show billed units per month; pre-solar and post-solar months use different colours.
+- Bars show total house units; pre-solar and post-solar months use different colours.
+- Post-solar bars are split into billed grid units and lighter solar-covered units. Pre-solar bars are all billed.
 - The line shows the actual bill amount.
+- Tap or click a month for its bill period, readings, billed units, total house use, solar-covered units, generation, import/export, amount and paid amount.
 - **All / Pre-solar / Post-solar** buttons filter the chart.
 - A dashed marker shows the first post-solar bill.
 - Months without bill data are omitted.
