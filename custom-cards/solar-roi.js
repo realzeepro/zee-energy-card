@@ -78,7 +78,7 @@ function calculate(data) {
     const estimate = noSolar(num(b.consumption) || num(b.units), tax, b.tariff || "Unprotected");
     const amount = num(b.amount) ?? 0;
     const saved = estimate - amount;
-    const preSolar = !!solarStart && String(b.end || b.start || "") < solarStart;
+    const preSolar = !!solarStart && String(b.end || b.start || "") <= solarStart;
     return { ...b, noSolar: estimate, amount, saved, preSolar, tariff: b.tariff || "Unprotected" };
   });
   const postRows = rows.filter((b) => !b.preSolar);
@@ -248,7 +248,7 @@ class ZeeBillHistory extends SavingsCard {
   render() {
     const m = calculate(this.data);
     const max = Math.max(1, ...m.rows.map((b) => Math.max(b.noSolar, b.amount)));
-    const rows = m.rows.slice(-30).reverse().map((b) => `<div class="bill${b.preSolar ? " pre-solar" : ""}">
+    const rows = m.rows.slice(-60).reverse().map((b) => `<div class="bill${b.preSolar ? " pre-solar" : ""}">
       <div class="bill-head"><b>${esc(b.month)}${b.preSolar ? ' <em class="pre-tag">Pre-solar</em>' : ""}</b><span>${money(b.amount)} · ${esc(b.tariff)}</span></div>
       ${b.preSolar ? "" : `<div class="bar model"><i style="width:${Math.min(100, b.noSolar / max * 100)}%"></i></div>`}
       <div class="bar actual"><i style="width:${Math.min(100, b.amount / max * 100)}%"></i></div>
