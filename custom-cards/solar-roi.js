@@ -119,9 +119,9 @@ async function fetchBills(url) {
 }
 
 const CARD_CSS = `
-:host{display:block;color:var(--primary-text-color,#e7edf5);font-family:Nunito,ui-rounded,system-ui,sans-serif;--accent:var(--myhome-accent,#d5ab6c);--base:var(--card-background-color,#1b2430);--muted:var(--secondary-text-color,#9ca9b8)}
+:host{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;color:var(--primary-text-color,#e7edf5);font-family:Nunito,ui-rounded,system-ui,sans-serif;--accent:var(--myhome-accent,#d5ab6c);--base:var(--card-background-color,#1b2430);--muted:var(--secondary-text-color,#9ca9b8)}
 *{box-sizing:border-box}
-.panel{position:relative;overflow:hidden;padding:18px;border-radius:24px;background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),linear-gradient(125deg,color-mix(in srgb,var(--base) 86%,transparent),color-mix(in srgb,var(--base) 25%,transparent));border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 12px 30px #0001}
+.panel{position:relative;overflow:hidden;width:100%;max-width:100%;min-width:0;padding:18px;border-radius:24px;background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),linear-gradient(125deg,color-mix(in srgb,var(--base) 86%,transparent),color-mix(in srgb,var(--base) 25%,transparent));border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 12px 30px #0001}
 .panel.hero:before{content:'';position:absolute;z-index:0;inset:-30px 40% auto -30px;height:150px;background:url('/local/zee-energy-card/images/myhome-dashboard-banners/energy-v2.png') center 30%/cover;opacity:.16;mask-image:linear-gradient(#000,transparent 85%);-webkit-mask-image:linear-gradient(#000,transparent 85%);pointer-events:none}
 .panel>*{position:relative;z-index:1}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
@@ -159,15 +159,18 @@ small,.muted{color:var(--muted);font-size:10px}
 .chart-range{display:flex;flex-wrap:wrap;gap:3px;padding:2px;border:1px solid #ffffff10;border-radius:10px;background:#ffffff05}
 .chart-range button{min-height:26px;padding:0 8px;border:0;border-radius:7px;background:none;color:var(--muted);font:inherit;font-size:9px;font-weight:650;cursor:pointer}
 .chart-range button.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
-.chart-frame{display:flex;align-items:stretch;margin-top:8px}
-.chart-axis{position:relative;flex:none;width:36px;color:var(--muted);font-size:7px;pointer-events:none}
+.chart-frame{display:flex;align-items:flex-start;width:100%;max-width:100%;min-width:0;margin-top:8px}
+.chart-axis{position:relative;flex:none;width:36px;height:190px;color:var(--muted);font-size:7px;pointer-events:none}
 .chart-axis.right{width:42px}
 .chart-axis span{position:absolute;transform:translateY(-50%);white-space:nowrap}
 .chart-axis.left span{right:0}
 .chart-axis.right span{left:0}
-.chart-scroll{overflow-x:auto;overflow-y:hidden;flex:1;min-width:0;scrollbar-width:none}
-.chart-scroll::-webkit-scrollbar{display:none}
-.chart-scroll svg{display:block;height:auto}
+.chart-scroll{overflow-x:auto;overflow-y:hidden;flex:1 1 0;width:100%;max-width:100%;min-width:0;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent;cursor:grab;touch-action:pan-x pan-y;user-select:none;-webkit-overflow-scrolling:touch}
+.chart-scroll.dragging{cursor:grabbing}
+.chart-scroll::-webkit-scrollbar{height:6px}
+.chart-scroll::-webkit-scrollbar-track{background:#ffffff08;border-radius:6px}
+.chart-scroll::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 40%,transparent);border-radius:6px}
+.chart-scroll svg{display:block;height:190px}
 .chart-legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:8px;color:var(--muted);font-size:8px}
 .chart-legend span{display:inline-flex;align-items:center;gap:4px}
 .chart-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
@@ -364,6 +367,47 @@ class ZeeBillChart extends SavingsCard {
         this.selectMonth(group.dataset.month);
       });
     });
+    this.bindChartDrag();
+  }
+
+  bindChartDrag() {
+    const scroller = this.shadowRoot.querySelector(".chart-scroll");
+    if (!scroller) return;
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startScroll = 0;
+    scroller.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      dragging = true;
+      moved = false;
+      startX = event.clientX;
+      startScroll = scroller.scrollLeft;
+      scroller.classList.add("dragging");
+      scroller.setPointerCapture?.(event.pointerId);
+    });
+    scroller.addEventListener("pointermove", (event) => {
+      if (!dragging) return;
+      const delta = event.clientX - startX;
+      if (Math.abs(delta) > 4) moved = true;
+      if (!moved) return;
+      event.preventDefault();
+      scroller.scrollLeft = startScroll - delta;
+    });
+    const stop = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      scroller.classList.remove("dragging");
+      scroller.releasePointerCapture?.(event.pointerId);
+    };
+    scroller.addEventListener("pointerup", stop);
+    scroller.addEventListener("pointercancel", stop);
+    scroller.addEventListener("click", (event) => {
+      if (!moved) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moved = false;
+    }, true);
   }
 
   selectMonth(month) {
