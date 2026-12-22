@@ -262,7 +262,7 @@ class ZeeApplianceUsage extends HTMLElement {
     this.acPowerId = midea.realtime || midea.compressor || (stateOf(this._hass, AC_POWER) ? AC_POWER : null);
     this.acEnergyId = midea.totalEnergy || null;
     this.mideaRealtimeId = midea.realtime || null;
-    this.acTempId = midea.indoorTemp || midea.indoorAmbient || null;
+    this.acTempId = midea.indoorTemp || midea.indoorAmbient || this.acId || null;
     this.powerCache.clear();
     this.energyStats = {};
     const stateIds = [
@@ -473,19 +473,24 @@ class ZeeApplianceUsage extends HTMLElement {
   }
 
   currentTemp(id) {
-    const state = id ? stateOf(this._hass, id) : null;
-    if (!state) return null;
-    const n = Number(state.state);
-    return Number.isFinite(n) ? n : null;
+    if (!id) return null;
+    const state = stateOf(this._hass, id);
+    if (state) {
+      const n = Number(state.state);
+      if (Number.isFinite(n)) return n;
+    }
+    if (this.acId && (id === this.acTempId || id === this.acId)) {
+      const ac = stateOf(this._hass, this.acId);
+      const n = Number(ac?.attributes?.current_temperature);
+      if (Number.isFinite(n)) return n;
+    }
+    return null;
   }
 
   lastTemp(id) {
     if (!id) return null;
     const now = this.currentTemp(id);
-    if (now !== null) {
-      this.lastTemps[id] = now;
-      return null;
-    }
+    if (now !== null) this.lastTemps[id] = now;
     const previous = this.lastTemps[id] ?? this.lastFromHistory(id);
     if (previous !== null && previous !== undefined) {
       this.lastTemps[id] = previous;
@@ -609,7 +614,9 @@ class ZeeApplianceUsage extends HTMLElement {
 
   usageRow(row) {
     const { start, end } = this.window;
-    const now = this.window.today ? clamp((Date.now() - start) / (end - start) * 100) : null;
+    const now = this.window.today
+      ? (this.nowPct ?? clamp((Date.now() - start) / (end - start) * 100))
+      : null;
     const marker = now === null ? "" : `<i class="nowline" style="left:${now.toFixed(3)}%"></i>`;
     const ticks = [25, 50, 75].map((left) => `<i class="grid" style="left:${left}%"></i>`).join("");
     return `<div class="usage-row">
@@ -684,7 +691,7 @@ class ZeeApplianceUsage extends HTMLElement {
     this.tipStickyEl = null;
     const axis = ["00:00", "06:00", "12:00", "18:00", "24:00"].map((time) => `<span>${time}</span>`).join("");
     const nowTime = this.window.today ? Date.now() : null;
-    const nowPct = nowTime === null ? null : clamp((nowTime - this.window.start) / (this.window.end - this.window.start) * 100, 0, 100);
+    const nowPct = this.nowPct = nowTime === null ? null : clamp((nowTime - this.window.start) / (this.window.end - this.window.start) * 100, 0, 100);
     const nowAlign = nowPct === null ? "" : nowPct > 82 ? "translateX(-92%)" : nowPct < 18 ? "translateX(-8%)" : "translateX(-50%)";
     const axisNow = nowPct === null
       ? ""
