@@ -81,7 +81,8 @@ Mapped from the existing Zee skycard configuration. Cards read these entity IDs 
 | Data | Source |
 |---|---|
 | AC state / active use | Auto-detected `climate.*`; Midea `realtime_power` above 25 W, fallback `compressor_power`, then `sensor.ac_smart_plug_power` |
-| AC energy | Midea `total_energy_consumption` statistics change; fallback to power integration |
+| AC energy | Midea `realtime_power` statistics integrated over the selected day; fallback to `total_energy_consumption` change, then power integration |
+| Last known temperature | Midea `indoor_temperature` (fallback `indoor_ambient_temperature`) and `sensor.151732606824523_current_temperature`, recovered from recorder history when unavailable |
 | Water heater state / active use | `water_heater.151732606824523_water_heater`, `binary_sensor.151732606824523_heating`, `sensor.151732606824523_heating_power` |
 | Fridge / freezer doors | `binary_sensor.zee_refrigerator_*_door` |
 | History | Recorder state history and 5-minute power statistics; previous days depend on `purge_keep_days` |

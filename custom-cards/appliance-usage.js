@@ -2,6 +2,7 @@ const AC_POWER = "sensor.ac_smart_plug_power";
 const WATER_HEATER = "water_heater.151732606824523_water_heater";
 const WATER_HEATING = "binary_sensor.151732606824523_heating";
 const WATER_POWER = "sensor.151732606824523_heating_power";
+const WATER_TEMP = "sensor.151732606824523_current_temperature";
 const FRIDGE_DOOR = "binary_sensor.zee_refrigerator_fridge_door";
 const FREEZER_DOOR = "binary_sensor.zee_refrigerator_freezer_door";
 
@@ -89,6 +90,8 @@ function mideaSensors(hass) {
     compressor: find(["compressor_power", "compressor power"]),
     totalEnergy: find(["total_energy_consumption", "total energy consumption"]),
     currentEnergy: find(["current_energy_consumption", "current energy consumption"]),
+    indoorTemp: find(["indoor_temperature", "indoor temperature"]),
+    indoorAmbient: find(["indoor_ambient_temperature", "indoor ambient temperature"]),
   };
 }
 
@@ -113,7 +116,10 @@ small,.muted{color:var(--muted);font-size:10px}
 .chip.idle{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 24%,transparent)}
 .chip.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 30%,transparent);background:color-mix(in srgb,var(--warn) 8%,transparent)}
 .chip.quiet{color:var(--muted)}
-.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:8px;letter-spacing:.04em;margin:2px 0 3px}
+.axis{position:relative;display:flex;justify-content:space-between;color:var(--muted);font-size:8px;letter-spacing:.04em;margin:2px 0 3px}
+.axis.today{padding-top:14px}
+.axis-now-tick{position:absolute;top:8px;width:1px;height:5px;background:var(--good);transform:translateX(-50%);opacity:.9;pointer-events:none}
+.axis-now-label{position:absolute;top:0;color:var(--good);font-size:8px;font-weight:650;white-space:nowrap;pointer-events:none}
 .usage-row{padding:7px 0;border-top:1px solid #ffffff08}
 .usage-row:first-of-type{border-top:0}
 .row-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
@@ -128,6 +134,8 @@ small,.muted{color:var(--muted);font-size:10px}
 .stat.active i{background:var(--good)}
 .stat.door{color:var(--warn)}
 .stat.door i{background:var(--warn)}
+.stat.temp{color:var(--accent)}
+.stat.temp i{background:var(--accent)}
 .track{position:relative;height:18px;border-radius:7px;background:#ffffff07;overflow:hidden}
 .track i{position:absolute;top:3px;bottom:3px;border-radius:4px}
 .track i.grid{width:1px;background:#ffffff0d;top:0;bottom:0;border-radius:0}
@@ -135,6 +143,9 @@ small,.muted{color:var(--muted);font-size:10px}
 .track i.active{background:linear-gradient(90deg,var(--good),#9aebd3)}
 .track i.door{background:var(--warn);min-width:2px;top:1px;bottom:1px;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--warn) 28%,transparent)}
 .track i.nowline{width:1px;background:var(--primary-text-color);opacity:.65;border-radius:0;z-index:2;pointer-events:none}
+.track i[data-tip]{cursor:pointer}
+.usage-tip{position:absolute;z-index:5;max-width:230px;padding:6px 8px;border-radius:9px;background:var(--base);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);box-shadow:0 8px 20px #0006;color:var(--primary-text-color);font-size:9px;line-height:1.35;transform:translateX(-50%);pointer-events:none;white-space:normal}
+.usage-tip[hidden]{display:none}
 .legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:9px;color:var(--muted);font-size:8px}
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend i{width:12px;height:5px;border-radius:3px;display:inline-block}
@@ -157,11 +168,17 @@ class ZeeApplianceUsage extends HTMLElement {
     this.history = {};
     this.power = {};
     this.energyStats = {};
+    this.tempHistory = {};
     this.rows = [];
     this.historyError = false;
     this.acId = null;
     this.acPowerId = AC_POWER;
     this.acEnergyId = null;
+    this.mideaRealtimeId = null;
+    this.acTempId = null;
+    this.lastTemps = {};
+    this.tipSticky = false;
+    this.tipStickyEl = null;
     this.powerCache = new Map();
     this.dayOffset = 0;
     this.seq = 0;
@@ -244,6 +261,8 @@ class ZeeApplianceUsage extends HTMLElement {
     this.acId = ac?.entity_id || null;
     this.acPowerId = midea.realtime || midea.compressor || (stateOf(this._hass, AC_POWER) ? AC_POWER : null);
     this.acEnergyId = midea.totalEnergy || null;
+    this.mideaRealtimeId = midea.realtime || null;
+    this.acTempId = midea.indoorTemp || midea.indoorAmbient || null;
     this.powerCache.clear();
     this.energyStats = {};
     const stateIds = [
@@ -255,8 +274,9 @@ class ZeeApplianceUsage extends HTMLElement {
     ].filter(Boolean);
     const powerIds = [this.acPowerId, WATER_POWER].filter((id) => id && stateOf(this._hass, id));
     const energyIds = [this.acEnergyId].filter((id) => id && stateOf(this._hass, id));
+    const tempIds = [this.acTempId, WATER_TEMP].filter((id) => id && this._hass.states?.[id]);
     try {
-      const [history, statistics, energyStatistics] = await Promise.all([
+      const [history, statistics, energyStatistics, tempHistory] = await Promise.all([
         this._hass.callWS({
           type: "history/history_during_period",
           start_time: new Date(start).toISOString(),
@@ -285,11 +305,22 @@ class ZeeApplianceUsage extends HTMLElement {
               types: ["change"],
             }).catch(() => ({}))
           : Promise.resolve({}),
+        tempIds.length
+          ? this._hass.callWS({
+              type: "history/history_during_period",
+              start_time: new Date(start - 7 * 24 * 60 * 60 * 1000).toISOString(),
+              end_time: new Date(end).toISOString(),
+              entity_ids: tempIds,
+              minimal_response: true,
+              no_attributes: true,
+            }).catch(() => ({}))
+          : Promise.resolve({}),
       ]);
       if (seq !== this.seq) return;
       this.history = history || {};
       this.power = statistics || {};
       this.energyStats = energyStatistics || {};
+      this.tempHistory = tempHistory || {};
       const missing = powerIds.filter((id) => !Array.isArray(this.power[id]) || !this.power[id].length);
       if (missing.length) {
         try {
@@ -313,6 +344,7 @@ class ZeeApplianceUsage extends HTMLElement {
       this.history = {};
       this.power = {};
       this.energyStats = {};
+      this.tempHistory = {};
       this.historyError = true;
     }
     this.window = day;
@@ -431,10 +463,43 @@ class ZeeApplianceUsage extends HTMLElement {
     return seen ? total * scale : null;
   }
 
+  lastFromHistory(id) {
+    let value = null;
+    for (const point of this.tempHistory?.[id] || []) {
+      const n = Number(pointState(point));
+      if (Number.isFinite(n)) value = n;
+    }
+    return value;
+  }
+
+  currentTemp(id) {
+    const state = id ? stateOf(this._hass, id) : null;
+    if (!state) return null;
+    const n = Number(state.state);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  lastTemp(id) {
+    if (!id) return null;
+    const now = this.currentTemp(id);
+    if (now !== null) {
+      this.lastTemps[id] = now;
+      return null;
+    }
+    const previous = this.lastTemps[id] ?? this.lastFromHistory(id);
+    if (previous !== null && previous !== undefined) {
+      this.lastTemps[id] = previous;
+      return previous;
+    }
+    return null;
+  }
+
   buildRows() {
     const { start, dataEnd: end } = this.window;
     const acOn = this.intervals(this.history[this.acId], start, end, (s) => !OFF.has(s.toLowerCase()));
     const acActive = this.powerIntervals(this.acPowerId, AC_ACTIVE_W);
+    const acLastTemp = this.lastTemp(this.acTempId);
+    const waterLastTemp = this.lastTemp(WATER_TEMP);
     const whOn = this.intervals(this.history[WATER_HEATER], start, end, (s) => !OFF.has(s.toLowerCase()));
     const heating = this.intervals(this.history[WATER_HEATING], start, end, (s) => s === "on");
     const whPower = this.powerIntervals(WATER_POWER, WATER_ACTIVE_W);
@@ -448,8 +513,11 @@ class ZeeApplianceUsage extends HTMLElement {
         on: acOn,
         active: acActive,
         activeLabel: "Active",
-        kwh: this.energyChange(this.acEnergyId) ?? this.energy(this.acPowerId),
+        kwh: this.acPowerId && this.acPowerId === this.mideaRealtimeId
+          ? (this.energy(this.acPowerId) ?? this.energyChange(this.acEnergyId))
+          : (this.energyChange(this.acEnergyId) ?? this.energy(this.acPowerId)),
         power: this.acPowerId,
+        lastTemp: acLastTemp,
       },
       {
         name: "Water heater",
@@ -459,6 +527,7 @@ class ZeeApplianceUsage extends HTMLElement {
         activeLabel: "Heating",
         kwh: this.energy(WATER_POWER),
         power: WATER_POWER,
+        lastTemp: waterLastTemp,
       },
       {
         name: "Fridge",
@@ -522,7 +591,7 @@ class ZeeApplianceUsage extends HTMLElement {
       const left = clamp((a - start) / span * 100, 0, 100);
       const width = Math.max(minWidth, Math.min(100 - left, (b - a) / span * 100));
       const title = `${label} · ${fmtClock(a)}–${fmtClock(b)} · ${fmtDur(b - a)}`.replace(/^ · /, "");
-      return `<i class="${className}" title="${esc(title)}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%"></i>`;
+      return `<i class="${className}" data-tip="${esc(title)}" tabindex="0" role="img" aria-label="${esc(title)}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%"></i>`;
     }).join("");
   }
 
@@ -534,6 +603,7 @@ class ZeeApplianceUsage extends HTMLElement {
     if (row.on.length) bits.push(`<span class="stat on"><i></i>On ${fmtDur(this.total(row.on))}</span>`);
     if (row.active.length) bits.push(`<span class="stat active"><i></i>${esc(row.activeLabel)} ${fmtDur(this.total(row.active))}</span>`);
     if (row.kwh !== null) bits.push(`<span class="stat">${esc(row.kwh.toFixed(2))} kWh</span>`);
+    if (row.lastTemp !== null && row.lastTemp !== undefined) bits.push(`<span class="stat temp"><i></i>Last ${esc(Number(row.lastTemp).toFixed(1))}°C</span>`);
     return bits.length ? bits.join("") : `<span class="stat">No activity</span>`;
   }
 
@@ -555,9 +625,70 @@ class ZeeApplianceUsage extends HTMLElement {
     root.querySelector("#day-label")?.addEventListener("click", () => this.jumpToday());
   }
 
+  bindSegments() {
+    const root = this.shadowRoot;
+    const panel = root.querySelector(".panel");
+    if (!panel) return;
+    root.querySelectorAll("[data-tip]").forEach((segment) => {
+      segment.addEventListener("pointerenter", () => this.showTip(segment));
+      segment.addEventListener("pointerleave", () => this.hideTip());
+      segment.addEventListener("focus", () => this.showTip(segment));
+      segment.addEventListener("blur", () => this.hideTip());
+      segment.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.showTip(segment, true);
+      });
+      segment.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        this.showTip(segment, true);
+      });
+    });
+    panel.addEventListener("click", () => this.hideTip(true));
+  }
+
+  showTip(segment, sticky = false) {
+    const tip = this.shadowRoot.querySelector("#usage-tip");
+    const panel = this.shadowRoot.querySelector(".panel");
+    if (!tip || !panel) return;
+    if (this.tipSticky && !sticky && this.tipStickyEl && this.tipStickyEl !== segment) return;
+    if (sticky) {
+      this.tipSticky = true;
+      this.tipStickyEl = segment;
+    }
+    const text = segment.dataset.tip || "";
+    if (!text) return;
+    tip.textContent = text;
+    tip.hidden = false;
+    const panelRect = panel.getBoundingClientRect();
+    const rect = segment.getBoundingClientRect();
+    const left = clamp(rect.left - panelRect.left + rect.width / 2, 76, Math.max(76, panelRect.width - 76));
+    const top = rect.top - panelRect.top;
+    tip.style.left = `${left}px`;
+    tip.style.top = top > 50 ? `${top - 38}px` : `${rect.bottom - panelRect.top + 8}px`;
+  }
+
+  hideTip(force = false) {
+    if (this.tipSticky && !force) return;
+    const tip = this.shadowRoot.querySelector("#usage-tip");
+    if (tip) tip.hidden = true;
+    if (force) {
+      this.tipSticky = false;
+      this.tipStickyEl = null;
+    }
+  }
+
   render() {
     if (!this.window) { this.renderSkeleton(); return; }
+    this.tipSticky = false;
+    this.tipStickyEl = null;
     const axis = ["00:00", "06:00", "12:00", "18:00", "24:00"].map((time) => `<span>${time}</span>`).join("");
+    const nowTime = this.window.today ? Date.now() : null;
+    const nowPct = nowTime === null ? null : clamp((nowTime - this.window.start) / (this.window.end - this.window.start) * 100, 0, 100);
+    const nowAlign = nowPct === null ? "" : nowPct > 82 ? "translateX(-92%)" : nowPct < 18 ? "translateX(-8%)" : "translateX(-50%)";
+    const axisNow = nowPct === null
+      ? ""
+      : `<i class="axis-now-tick" style="left:${nowPct.toFixed(3)}%"></i><span class="axis-now-label" style="left:${nowPct.toFixed(3)}%;transform:${nowAlign}">Now - ${esc(fmtClock(nowTime))}</span>`;
     const emptyDay = !this.window.today && !this.rows.some((row) => row.on?.length || row.active?.length || row.door?.length);
     const note = this.historyError
       ? (this.window.today ? "History is unavailable. Showing current states only." : "History is unavailable for this day.")
@@ -567,12 +698,14 @@ class ZeeApplianceUsage extends HTMLElement {
     this.shell(`<section class="panel">
       <div class="head"><div><div class="eyebrow">Appliances / usage</div><h2>Usage timeline</h2><small>Daily activity</small></div><div class="day-nav"><button type="button" id="prev-day" aria-label="Previous day" title="Previous day">‹</button><button type="button" id="day-label" class="day-label" title="Back to today">${esc(this.dayLabel())}</button><button type="button" id="next-day" aria-label="Next day" title="Next day"${this.dayOffset === 0 ? " disabled" : ""}>›</button></div></div>
       ${this.window.today ? `<div class="now" id="now"><span class="now-label">In use now</span><span class="now-chips" id="now-chips">${this.chipsHtml()}</span></div>` : ""}
-      <div class="axis">${axis}</div>
+      <div class="axis${this.window.today ? " today" : ""}">${axis}${axisNow}</div>
       ${this.rows.map((row) => this.usageRow(row)).join("")}
       <div class="legend"><span><i class="on"></i>On</span><span><i class="active"></i>Active use</span><span><i class="door"></i>Door open</span></div>
       <p class="note${this.historyError ? " error" : ""}">${note}</p>
+      <div class="usage-tip" id="usage-tip" role="status" hidden></div>
     </section>`);
     this.bindDayNav();
+    this.bindSegments();
   }
 }
 

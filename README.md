@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=62` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=63` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -84,8 +84,11 @@ The first card on the Appliances page shows a full day of activity for the Midea
 
 - **On** is the control state and uses a neutral blue-gray band: the climate entity is not off, the water heater is not off, or the smart plug is on.
 - **Active** requires measured use and uses green: Midea AC realtime power above 25 W (falling back to compressor power, then the AC smart plug), or water heater heating/power above 100 W. A device that is on but idle is not marked active.
-- Hover a coloured segment for its start/end time and duration.
+- Hover, focus or tap a coloured segment for its device, state, start/end time and duration.
 - Rows include device icons, metric pills and a stronger current-time marker.
+- The time axis shows `Now - HH:MM` for today, aligned with the vertical current-time line.
+- When Midea AC or the water heater is currently unavailable, the row shows a `Last 25.0°C` pill using the last valid temperature.
+- AC energy is integrated from Midea Realtime Power; Total Energy Consumption is used as a fallback.
 - AC energy uses Midea Total Energy Consumption when available, with power integration as fallback.
 - **Door open** is an interaction, not proof of compressor use.
 - The fridge and freezer have no power sensor. Their rows show door activity only.
