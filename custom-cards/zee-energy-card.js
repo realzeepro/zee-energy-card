@@ -100,9 +100,14 @@ h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .modes{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
 .mode,.step{display:inline-flex;align-items:center;justify-content:center;min-height:40px;border-radius:999px;padding:0 12px;font-size:12px;font-weight:750;background:color-mix(in srgb,var(--primary-text-color) 8%,transparent);text-align:center;text-transform:capitalize}
 .mode.on{background:color-mix(in srgb,var(--accent) 28%,transparent)}
-.step{width:42px;padding:0;border-radius:50%;font-size:20px}
+.step{width:42px;height:42px;padding:0;border-radius:50%;font-size:20px;line-height:1}
 .stepper{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
 .target{font-size:28px;font-weight:680;letter-spacing:-.6px}
+.midea-target{margin-top:8px;text-align:center}
+.midea-target .kicker{text-align:center}
+.target-row{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;gap:12px;margin-top:4px}
+.target-row .target{text-align:center;line-height:1}
+.target-row .step{justify-self:center}
 .group{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:750;margin:12px 0 6px;text-align:center}
 .lightbox{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;gap:12px;padding:16px;background:#0b0e12f2}
 .lightbox img{width:100%;flex:1;min-height:0;object-fit:contain;background:#000;border-radius:16px}
@@ -619,6 +624,7 @@ class ZeeAppliances extends ZeePage {
   render() {
     if (!this._hass) return;
     if (this._mideaDiagOpen === undefined) this._mideaDiagOpen = false;
+    if (this._mideaCompressorOpen === undefined) this._mideaCompressorOpen = false;
     const h = this._hass;
     const door = (id) => { const s = stateOf(h, id); if (!s) return ["—", false]; return [s.state === "on" ? "Open" : "Closed", s.state === "on"]; };
     const [fridgeDoor, fridgeOpen] = door("binary_sensor.zee_refrigerator_fridge_door");
@@ -685,15 +691,15 @@ class ZeeAppliances extends ZeePage {
       ${this.panel("Climate", "Midea AC", `
         <div class="midea-top"><div class="temp">${acOff || !Number.isFinite(acNow) ? "—" : acNow.toFixed(1) + "°C"}</div><div class="midea-humidity">${acHum ? `${esc(acHum)} Humidity` : "—"}</div></div>
         <div class="row"><div><div class="kicker">Power</div><div class="meta">${acOff ? "Unavailable" : ac.state === "off" ? "Off" : "On"}</div></div><button class="toggle${!acOff && ac.state !== "off" ? " on" : ""}" id="ac-power" type="button"${acOff ? " disabled" : ""}>${acOff ? "Unavailable" : ac.state === "off" ? "Turn on" : "Turn off"}</button></div>
-        <div class="stepper"><button class="step" type="button" data-ac-step="-0.5"${acOff ? " disabled" : ""}>−</button><div><div class="kicker">Target</div><div class="target">${Number.isFinite(acTarget) ? acTarget.toFixed(1) + "°C" : "—"}</div></div><button class="step" type="button" data-ac-step="0.5"${acOff ? " disabled" : ""}>+</button></div>
+        <div class="midea-target"><div class="kicker">Target</div><div class="target-row"><button class="step" type="button" data-ac-step="-0.5"${acOff ? " disabled" : ""}>−</button><div class="target">${Number.isFinite(acTarget) ? acTarget.toFixed(1) + "°C" : "—"}</div><button class="step" type="button" data-ac-step="0.5"${acOff ? " disabled" : ""}>+</button></div></div>
         ${this.modes(acModes, acOff ? "" : ac.state, "ac-mode", acOff)}
         ${fans.length ? `<div class="group">Fan</div>${this.modes(fans, acAttrs.fan_mode, "ac-fan", acOff)}` : ""}
-        ${energyTiles || tempTiles || compressorTiles ? `<div class="midea-areas">
+        ${energyTiles || tempTiles ? `<div class="midea-areas">
           ${energyTiles ? `<section class="midea-area"><h3>Energy</h3><div class="midea-grid">${energyTiles}</div></section>` : ""}
           ${tempTiles ? `<section class="midea-area"><h3>Temperatures</h3><div class="midea-grid">${tempTiles}</div></section>` : ""}
-          ${compressorTiles ? `<section class="midea-area"><h3>Compressor</h3><div class="midea-grid">${compressorTiles}</div></section>` : ""}
         </div>` : ""}
-        ${diagnosticTiles ? `<details class="midea-diag"${this._mideaDiagOpen ? " open" : ""}><summary>Diagnostics</summary><div class="midea-grid">${diagnosticTiles}</div></details>` : ""}`, "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}
+        ${compressorTiles ? `<details class="midea-diag" data-midea-section="compressor"${this._mideaCompressorOpen ? " open" : ""}><summary>Compressor</summary><div class="midea-grid">${compressorTiles}</div></details>` : ""}
+        ${diagnosticTiles ? `<details class="midea-diag" data-midea-section="diagnostics"${this._mideaDiagOpen ? " open" : ""}><summary>Diagnostics</summary><div class="midea-grid">${diagnosticTiles}</div></details>` : ""}`, "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}
       ${this.panel("Water", "Water heater", `
         <div class="row"><div><div class="kicker">Current</div><div class="temp">${heatOff ? "—" : esc(heatNow === null ? reading(h, "sensor.151732606824523_current_temperature", 1) : heatNow.toFixed(1) + "°C")}</div><div class="meta">${heatOff ? "Unavailable" : esc(labelOf(heatActive))}${heating?.state === "on" ? " · Heating" : ""}</div></div><span class="chip${heatOff ? " warn" : ""}">${heatOff ? "Unavailable" : "Live"}</span></div>
         <div class="row"><div><div class="kicker">Power</div><div class="meta">${heatOff ? "Unavailable" : heater.state === "off" ? "Off" : "On"}</div></div><button class="toggle${!heatOff && heater.state !== "off" ? " on" : ""}" id="wh-power" type="button"${heatOff ? " disabled" : ""}>${heatOff ? "Unavailable" : heater.state === "off" ? "Turn on" : "Turn off"}</button></div>
@@ -737,8 +743,12 @@ class ZeeAppliances extends ZeePage {
     if (whPower) whPower.onclick = () => { if (heatOff) return; h.callService("water_heater", heater.state === "off" ? "turn_on" : "turn_off", { entity_id: WATER_HEATER }); };
     const toggle = this.shadowRoot.querySelector("#plug");
     if (toggle) toggle.onclick = () => { if (!plugOff) h.callService("switch", "toggle", { entity_id: "switch.ac_smart_plug_socket_1" }); };
-    const mideaDiag = this.shadowRoot.querySelector(".midea-diag");
-    if (mideaDiag) mideaDiag.addEventListener("toggle", () => { this._mideaDiagOpen = mideaDiag.open; });
+    this.shadowRoot.querySelectorAll(".midea-diag").forEach((details) => {
+      details.addEventListener("toggle", () => {
+        if (details.dataset.mideaSection === "compressor") this._mideaCompressorOpen = details.open;
+        else this._mideaDiagOpen = details.open;
+      });
+    });
   }
 }
 

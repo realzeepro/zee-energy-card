@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=60` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=61` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -99,7 +99,7 @@ The Appliances page Midea AC card keeps the primary controls at the top and grou
 
 - **Energy** — realtime power, compressor power, current energy, total energy
 - **Temperatures** — outdoor, outdoor coil, indoor coil, discharge pipe
-- **Compressor** — frequency, target frequency, current, voltage, PMV
+- **Compressor** — collapsed by default and remembers its open state; frequency, target frequency, current, voltage, PMV
 - **Diagnostics** — collapsed by default and remembers its open state; error code, compressor runtime, fan speeds
 
 The top of the card shows the current temperature and `% Humidity`, with no duplicate friendly-name or mode meta row. Mode and fan buttons are centered and title-cased.
