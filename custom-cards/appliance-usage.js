@@ -117,9 +117,9 @@ small,.muted{color:var(--muted);font-size:10px}
 .chip.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 30%,transparent);background:color-mix(in srgb,var(--warn) 8%,transparent)}
 .chip.quiet{color:var(--muted)}
 .axis{position:relative;display:flex;justify-content:space-between;color:var(--muted);font-size:8px;letter-spacing:.04em;margin:2px 0 3px}
-.axis.today{padding-top:14px}
-.axis-now-tick{position:absolute;top:8px;width:1px;height:5px;background:var(--good);transform:translateX(-50%);opacity:.9;pointer-events:none}
-.axis-now-label{position:absolute;top:0;color:var(--good);font-size:8px;font-weight:650;white-space:nowrap;pointer-events:none}
+.axis.today{padding-bottom:19px}
+.axis-now-tick{position:absolute;top:11px;width:1px;height:4px;background:var(--good);transform:translateX(-50%);opacity:.9;pointer-events:none}
+.axis-now-label{position:absolute;top:16px;color:var(--good);font-size:8px;font-weight:650;white-space:nowrap;pointer-events:none}
 .usage-row{padding:7px 0;border-top:1px solid #ffffff08}
 .usage-row:first-of-type{border-top:0}
 .row-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}

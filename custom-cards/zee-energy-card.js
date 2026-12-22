@@ -17,7 +17,7 @@ import "./house-weather.js?v=27";
 import "./house-weather-variant.js?v=12";
 import "./power-metrics.js?v=13";
 import "./solar-roi.js?v=13";
-import "./appliance-usage.js?v=7";
+import "./appliance-usage.js?v=8";
 const CSS = `
 :host{display:block;font-family:Nunito,ui-rounded,system-ui,sans-serif;color:var(--primary-text-color,#e9edf0);--muted:var(--secondary-text-color,#909a9e);--base:var(--card-background-color,#1b2025);--accent:var(--myhome-accent,#d5ab6c)}
 *{box-sizing:border-box}
