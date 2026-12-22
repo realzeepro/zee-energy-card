@@ -41,13 +41,13 @@ h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .midea-area{padding:11px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 7%,var(--base)),color-mix(in srgb,var(--base) 45%,transparent));border:1px solid color-mix(in srgb,var(--accent) 18%,transparent);box-shadow:inset 0 1px 0 #ffffff08}
 .midea-area>h3{display:flex;align-items:center;gap:6px;margin:0 0 9px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:750}
 .midea-area>h3:before{content:'';width:4px;height:4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
-.midea-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-@media(min-width:600px){.midea-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.midea-metric{display:flex;align-items:center;gap:8px;min-height:48px;padding:7px 9px;border-radius:12px;background:color-mix(in srgb,var(--base) 72%,transparent);border:1px solid #ffffff0b;text-align:left;transition:border-color .15s,background .15s}
+.midea-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px}
+.midea-metric{display:flex;align-items:center;gap:7px;min-width:0;min-height:48px;padding:7px 8px;border-radius:12px;background:color-mix(in srgb,var(--base) 72%,transparent);border:1px solid #ffffff0b;text-align:left;transition:border-color .15s,background .15s}
 .midea-metric:hover{border-color:color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
-.midea-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent) 18%,transparent)}
-.midea-icon svg{width:17px;height:17px;fill:none;stroke:var(--accent);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-.midea-metric strong{font-size:12px;line-height:1.15;font-weight:680;letter-spacing:-.15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.midea-icon{display:grid;place-items:center;flex:none;width:29px;height:29px;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent) 18%,transparent)}
+.midea-icon svg{width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.midea-metric strong{display:flex;align-items:baseline;gap:2px;min-width:0;font-size:12px;line-height:1.15;font-weight:680;letter-spacing:-.15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.midea-metric strong small{font-size:9px;font-weight:600;letter-spacing:0;color:var(--muted)}
 .midea-diag{margin-top:10px;padding:0 11px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 6%,var(--base)),color-mix(in srgb,var(--base) 45%,transparent));border:1px solid color-mix(in srgb,var(--accent) 16%,transparent)}
 .midea-diag summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 0;cursor:pointer;list-style:none;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:750}
 .midea-diag summary::-webkit-details-marker{display:none}
@@ -103,7 +103,7 @@ h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .step{width:42px;padding:0;border-radius:50%;font-size:20px}
 .stepper{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
 .target{font-size:28px;font-weight:680;letter-spacing:-.6px}
-.group{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:750;margin:12px 0 6px}
+.group{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:750;margin:12px 0 6px;text-align:center}
 .lightbox{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;gap:12px;padding:16px;background:#0b0e12f2}
 .lightbox img{width:100%;flex:1;min-height:0;object-fit:contain;background:#000;border-radius:16px}
 .cam-actions{display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start}.back{align-self:flex-start;min-height:40px;padding:0 14px;border-radius:999px;font-size:12px;font-weight:750;background:color-mix(in srgb,var(--accent) 22%,transparent)}
@@ -610,7 +610,11 @@ class ZeeAppliances extends ZeePage {
   }
   mideaTile(label, icon, id, digits) {
     if (!id || !stateOf(this._hass, id)) return "";
-    return `<button class="midea-metric" type="button" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}"><span class="midea-icon">${this.mideaIcon(icon)}</span><strong>${esc(reading(this._hass, id, digits))}</strong></button>`;
+    const text = reading(this._hass, id, digits);
+    const cut = text.lastIndexOf(" ");
+    const value = cut > 0 ? text.slice(0, cut) : text;
+    const unit = cut > 0 ? text.slice(cut + 1) : "";
+    return `<button class="midea-metric" type="button" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}"><span class="midea-icon">${this.mideaIcon(icon)}</span><strong>${esc(value)}${unit ? `<small>${esc(unit)}</small>` : ""}</strong></button>`;
   }
   render() {
     if (!this._hass) return;
