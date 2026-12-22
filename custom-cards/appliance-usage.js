@@ -51,6 +51,7 @@ const fmtSince = (iso) => {
   const t = Date.parse(iso);
   return Number.isFinite(t) ? fmtDur(Date.now() - t) : "now";
 };
+const fmtClock = (ms) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
 
 function findMidea(hass) {
   const climates = Object.values(hass?.states || {}).filter((entity) => entity.entity_id.startsWith("climate."));
@@ -92,7 +93,7 @@ function mideaSensors(hass) {
 }
 
 const CARD_CSS = `
-:host{display:block;color:var(--primary-text-color,#e7edf5);font-family:Nunito,ui-rounded,system-ui,sans-serif;--accent:var(--myhome-accent,#d5ab6c);--base:var(--card-background-color,#1b2430);--muted:var(--secondary-text-color,#9ca9b8);--good:#62d9b5;--warn:#f0b45a}
+:host{display:block;color:var(--primary-text-color,#e7edf5);font-family:Nunito,ui-rounded,system-ui,sans-serif;--accent:var(--myhome-accent,#d5ab6c);--base:var(--card-background-color,#1b2430);--muted:var(--secondary-text-color,#9ca9b8);--good:#62d9b5;--warn:#f0b45a;--on:#7b8a9a}
 *{box-sizing:border-box}
 .panel{position:relative;overflow:hidden;padding:18px;border-radius:24px;background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),linear-gradient(125deg,color-mix(in srgb,var(--base) 86%,transparent),color-mix(in srgb,var(--base) 25%,transparent));border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 12px 30px #0001}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;flex-wrap:wrap}
@@ -104,7 +105,9 @@ small,.muted{color:var(--muted);font-size:10px}
 .day-nav button:hover{background:#ffffff08;color:var(--primary-text-color)}
 .day-nav button:disabled{opacity:.3;cursor:default}
 .day-nav .day-label{width:auto;min-width:72px;padding:0 6px;font-size:9px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);white-space:nowrap}
-.now{display:flex;flex-wrap:wrap;gap:6px;min-height:24px;margin:2px 0 10px}
+.now{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:24px;margin:2px 0 10px}
+.now-label{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:750;margin-right:2px}
+.now-chips{display:inline-flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:9px;border:1px solid #ffffff10;background:#ffffff06;color:var(--muted);font-size:9px;font-weight:650}
 .chip.active{color:var(--good);border-color:color-mix(in srgb,var(--good) 30%,transparent);background:color-mix(in srgb,var(--good) 9%,transparent)}
 .chip.idle{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 24%,transparent)}
@@ -113,25 +116,34 @@ small,.muted{color:var(--muted);font-size:10px}
 .axis{display:flex;justify-content:space-between;color:var(--muted);font-size:8px;letter-spacing:.04em;margin:2px 0 3px}
 .usage-row{padding:7px 0;border-top:1px solid #ffffff08}
 .usage-row:first-of-type{border-top:0}
-.row-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
-.row-meta b{font-size:11px;font-weight:680;display:flex;align-items:center;gap:5px}
-.row-meta span{font-size:9px;color:var(--muted);text-align:right;line-height:1.3}
-.track{position:relative;height:13px;border-radius:5px;background:#ffffff07;overflow:hidden}
-.track i{position:absolute;top:0;bottom:0;border-radius:2px}
+.row-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.row-meta b{font-size:11px;font-weight:680;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.row-icon{width:18px;height:18px;display:grid;place-items:center;flex:none;color:var(--accent)}
+.row-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.row-stats{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 5px}
+.stat{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:7px;background:#ffffff05;border:1px solid #ffffff07;color:var(--muted);font-size:9px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stat i{width:5px;height:5px;border-radius:50%;flex:none;background:var(--muted)}
+.stat.on i{background:var(--on)}
+.stat.active{color:var(--good)}
+.stat.active i{background:var(--good)}
+.stat.door{color:var(--warn)}
+.stat.door i{background:var(--warn)}
+.track{position:relative;height:18px;border-radius:7px;background:#ffffff07;overflow:hidden}
+.track i{position:absolute;top:3px;bottom:3px;border-radius:4px}
 .track i.grid{width:1px;background:#ffffff0d;top:0;bottom:0;border-radius:0}
-.track i.on{background:color-mix(in srgb,var(--accent) 26%,transparent)}
+.track i.on{background:color-mix(in srgb,var(--on) 42%,transparent)}
 .track i.active{background:linear-gradient(90deg,var(--good),#9aebd3)}
-.track i.door{background:var(--warn);min-width:2px;top:-2px;bottom:-2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--warn) 28%,transparent)}
-.track i.nowline{width:1px;background:var(--primary-text-color);opacity:.35;border-radius:0;z-index:2;pointer-events:none}
+.track i.door{background:var(--warn);min-width:2px;top:1px;bottom:1px;border-radius:3px;box-shadow:0 0 0 1px color-mix(in srgb,var(--warn) 28%,transparent)}
+.track i.nowline{width:1px;background:var(--primary-text-color);opacity:.65;border-radius:0;z-index:2;pointer-events:none}
 .legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:9px;color:var(--muted);font-size:8px}
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend i{width:12px;height:5px;border-radius:3px;display:inline-block}
-.legend i.on{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+.legend i.on{background:color-mix(in srgb,var(--on) 72%,transparent)}
 .legend i.active{background:var(--good)}
 .legend i.door{background:var(--warn)}
 .note{font-size:9px;line-height:1.35;color:var(--muted);margin:9px 0 0}
 .error{color:var(--warn)}
-@media(max-width:380px){.row-meta{flex-direction:column;align-items:flex-start;gap:2px}.row-meta span{text-align:left}}
+@media(max-width:420px){.row-meta{flex-direction:column;align-items:flex-start;gap:4px}.row-stats{justify-content:flex-start}}
 `;
 
 class ZeeApplianceUsage extends HTMLElement {
@@ -432,6 +444,7 @@ class ZeeApplianceUsage extends HTMLElement {
     return [
       {
         name: "Midea AC",
+        icon: "ac",
         on: acOn,
         active: acActive,
         activeLabel: "Active",
@@ -440,6 +453,7 @@ class ZeeApplianceUsage extends HTMLElement {
       },
       {
         name: "Water heater",
+        icon: "heat",
         on: whOn,
         active: whActive,
         activeLabel: "Heating",
@@ -448,11 +462,13 @@ class ZeeApplianceUsage extends HTMLElement {
       },
       {
         name: "Fridge",
+        icon: "fridge",
         kind: "door",
         door: fridgeDoor,
       },
       {
         name: "Freezer",
+        icon: "freezer",
         kind: "door",
         door: freezerDoor,
       },
@@ -485,30 +501,40 @@ class ZeeApplianceUsage extends HTMLElement {
   }
 
   updateLive() {
-    const now = this.shadowRoot?.querySelector("#now");
-    if (now) now.innerHTML = this.chipsHtml();
+    const chips = this.shadowRoot?.querySelector("#now-chips");
+    if (chips) chips.innerHTML = this.chipsHtml();
   }
 
-  segments(intervals, className, minWidth = 0.35) {
+  rowIcon(kind) {
+    const icons = {
+      ac: "M3 8h11a3 3 0 1 0-3-3M3 12h16a2 2 0 1 1-2 2M3 16h9",
+      heat: "M12 3c2 3 4 5 4 8a4 4 0 0 1-8 0c0-1 .5-2 1-3 0 2 1 3 2 3 0-3 0-5 1-8Z",
+      fridge: "M6 3h12v18H6ZM6 10h12M9 6v2M9 13v3",
+      freezer: "M12 2v20M4 6l16 12M20 6 4 18",
+    };
+    return `<span class="row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${icons[kind] || icons.ac}"/></svg></span>`;
+  }
+
+  segments(intervals, className, minWidth = 0.35, label = "") {
     const { start, end } = this.window;
     const span = end - start;
     return intervals.map(([a, b]) => {
       const left = clamp((a - start) / span * 100, 0, 100);
       const width = Math.max(minWidth, Math.min(100 - left, (b - a) / span * 100));
-      return `<i class="${className}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%"></i>`;
+      const title = `${label} · ${fmtClock(a)}–${fmtClock(b)} · ${fmtDur(b - a)}`.replace(/^ · /, "");
+      return `<i class="${className}" title="${esc(title)}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%"></i>`;
     }).join("");
   }
 
-  rowStats(row) {
+  rowStatsHtml(row) {
     if (row.kind === "door") {
-      const bits = [`Door ${fmtDur(this.total(row.door))}`, row.door.length ? `${row.door.length} open${row.door.length === 1 ? "" : "s"}` : "no opens"];
-      return bits.join(" · ");
+      return `<span class="stat door"><i></i>Door ${fmtDur(this.total(row.door))}</span><span class="stat">${row.door.length ? `${row.door.length} open${row.door.length === 1 ? "" : "s"}` : "no opens"}</span>`;
     }
     const bits = [];
-    if (row.on.length) bits.push(`On ${fmtDur(this.total(row.on))}`);
-    if (row.active.length) bits.push(`${row.activeLabel} ${fmtDur(this.total(row.active))}`);
-    if (row.kwh !== null) bits.push(`${row.kwh.toFixed(2)} kWh`);
-    return bits.length ? bits.join(" · ") : "No activity";
+    if (row.on.length) bits.push(`<span class="stat on"><i></i>On ${fmtDur(this.total(row.on))}</span>`);
+    if (row.active.length) bits.push(`<span class="stat active"><i></i>${esc(row.activeLabel)} ${fmtDur(this.total(row.active))}</span>`);
+    if (row.kwh !== null) bits.push(`<span class="stat">${esc(row.kwh.toFixed(2))} kWh</span>`);
+    return bits.length ? bits.join("") : `<span class="stat">No activity</span>`;
   }
 
   usageRow(row) {
@@ -517,8 +543,8 @@ class ZeeApplianceUsage extends HTMLElement {
     const marker = now === null ? "" : `<i class="nowline" style="left:${now.toFixed(3)}%"></i>`;
     const ticks = [25, 50, 75].map((left) => `<i class="grid" style="left:${left}%"></i>`).join("");
     return `<div class="usage-row">
-      <div class="row-meta"><b>${esc(row.name)}</b><span>${esc(this.rowStats(row))}</span></div>
-      <div class="track">${ticks}${this.segments(row.on || [], "on")}${this.segments(row.active || [], "active")}${this.segments(row.door || [], "door", 0.7)}${marker}</div>
+      <div class="row-meta"><b>${this.rowIcon(row.icon)}${esc(row.name)}</b><div class="row-stats">${this.rowStatsHtml(row)}</div></div>
+      <div class="track">${ticks}${this.segments(row.on || [], "on", 0.35, `${row.name} · On`)}${this.segments(row.active || [], "active", 0.35, `${row.name} · ${row.activeLabel || "Active"}`)}${this.segments(row.door || [], "door", 0.7, `${row.name} · Door open`)}${marker}</div>
     </div>`;
   }
 
@@ -540,7 +566,7 @@ class ZeeApplianceUsage extends HTMLElement {
         : "Fridge and freezer have no power sensor; showing door activity only.";
     this.shell(`<section class="panel">
       <div class="head"><div><div class="eyebrow">Appliances / usage</div><h2>Usage timeline</h2><small>Daily activity</small></div><div class="day-nav"><button type="button" id="prev-day" aria-label="Previous day" title="Previous day">‹</button><button type="button" id="day-label" class="day-label" title="Back to today">${esc(this.dayLabel())}</button><button type="button" id="next-day" aria-label="Next day" title="Next day"${this.dayOffset === 0 ? " disabled" : ""}>›</button></div></div>
-      ${this.window.today ? `<div class="now" id="now">${this.chipsHtml()}</div>` : ""}
+      ${this.window.today ? `<div class="now" id="now"><span class="now-label">In use now</span><span class="now-chips" id="now-chips">${this.chipsHtml()}</span></div>` : ""}
       <div class="axis">${axis}</div>
       ${this.rows.map((row) => this.usageRow(row)).join("")}
       <div class="legend"><span><i class="on"></i>On</span><span><i class="active"></i>Active use</span><span><i class="door"></i>Door open</span></div>
