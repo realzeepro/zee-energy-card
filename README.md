@@ -18,7 +18,7 @@ Phone navigation (icon bar, hamburger opens the HA sidebar, hide/show button):
 
 | View | What it shows |
 |---|---|
-| Home | Weather-reactive house scene, live insight ribbon, forecast, live power, parameter update time |
+| Home | Weather-reactive house scene, live insight ribbon, forecast, live power, parameter update time, outdoor and bedroom temperatures |
 | Energy | Flow map with inverter load, power metrics with SOC and period controls, energy statistics, battery and PV panels |
 | Savings | Solar ROI, actual vs no-solar totals, payback, usage/cost chart, monthly bill comparison and bill entry |
 | Cameras | Four DVR channels with motion indicators |
@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=57` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=58` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -90,6 +90,19 @@ The first card on the Appliances page shows a full day of activity for the Midea
 - If the fridge/freezer is later put on a metering smart plug, add its power entity to `appliance-usage.js` to show active use and kWh.
 
 The timeline loads recorder history only when the card is visible, refreshes every five minutes, and falls back to current states if history is unavailable. Previous days are limited by the recorder retention (`purge_keep_days`, usually 10 days by default); increase it if you need a longer history. The live “In use now” chips appear only for today.
+
+The Home **House** header shows the Midea outdoor temperature on the right; when available, the Midea indoor temperature is labelled **Bedroom**. Missing values are omitted.
+
+### Midea AC card
+
+The Appliances page Midea AC card keeps the primary controls at the top and groups secondary readings into icon-only areas:
+
+- **Energy** — realtime power, compressor power, current energy, total energy
+- **Temperatures** — outdoor, indoor coil, discharge pipe, outdoor coil
+- **Compressor** — frequency, target frequency, current, voltage, PMV
+- **Diagnostics** — collapsed by default; error code, compressor runtime, fan speeds
+
+Each tile uses an icon and value only, with the label available in the tooltip and accessible name. Tapping a tile opens the entity more-info dialog. Missing sensors are omitted.
 
 ## Usage and cost chart
 

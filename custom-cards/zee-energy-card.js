@@ -28,11 +28,29 @@ h2,p{margin:0}
 .banner{position:absolute;z-index:0;left:-20px;right:-10px;top:-28px;height:148px;background:var(--banner) center 30%/cover no-repeat;opacity:.5;pointer-events:none;mask-image:linear-gradient(#000 20%,transparent 92%);-webkit-mask-image:linear-gradient(#000 20%,transparent 92%)}
 .head,.hero,.facts,.cams,.wide,.row,.meta,.lightbox{position:relative;z-index:1}
 .eyebrow{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:750}
-.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}.device-thumb{width:54px;height:54px;object-fit:contain;flex:none;margin-left:auto;filter:drop-shadow(0 4px 8px #0004)}@media(max-width:600px){.device-thumb{width:44px;height:44px}}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+.head-readings{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;gap:2px;text-align:right;font-size:10px;color:var(--muted);line-height:1.25;white-space:nowrap;margin-left:auto}
+.head-readings span{display:inline-flex;align-items:center;gap:4px;min-height:13px}
+.head-readings svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.device-thumb{width:54px;height:54px;object-fit:contain;flex:none;margin-left:auto;filter:drop-shadow(0 4px 8px #0004)}@media(max-width:600px){.device-thumb{width:44px;height:44px}}
 h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .sub{font-size:11px;color:var(--muted)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .facts.compact{gap:6px}
+.midea-areas{display:grid;gap:10px;margin-top:14px}
+.midea-area{padding:10px;border-radius:15px;background:color-mix(in srgb,var(--base) 74%,transparent);border:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
+.midea-area>h3{margin:0 0 8px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:750}
+.midea-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+@media(min-width:600px){.midea-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.midea-metric{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;padding:7px 4px;border-radius:12px;background:color-mix(in srgb,var(--accent) 5%,transparent);border:1px solid #ffffff0b;text-align:center}
+.midea-metric svg{width:18px;height:18px;fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.midea-metric strong{font-size:11px;line-height:1.15;font-weight:650;white-space:nowrap}
+.midea-diag{margin-top:10px;padding:0 10px;border-radius:15px;background:color-mix(in srgb,var(--base) 74%,transparent);border:1px solid #ffffff0b}
+.midea-diag summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;cursor:pointer;list-style:none;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:750}
+.midea-diag summary::-webkit-details-marker{display:none}
+.midea-diag summary:after{content:'+';font-size:15px;line-height:1;color:var(--accent)}
+.midea-diag[open] summary:after{content:'−'}
+.midea-diag .midea-grid{padding-bottom:10px}
 .facts.compact .fact{min-height:64px;padding:9px 8px}
 .facts.compact .fact small{font-size:9px;margin-bottom:4px}
 .facts.compact .fact strong{font-size:15px}
@@ -100,6 +118,8 @@ h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .disk-meta span{white-space:nowrap}
 @media(max-width:390px){.cams,.hero,.facts{grid-template-columns:1fr}.temp{font-size:28px}}
 `;
+
+const THERMO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"/><path d="M12 9v7"/></svg>';
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -177,10 +197,10 @@ function mideaSensors(hass) {
     if (blob.includes("water")) rank -= 8;
     return rank;
   };
-  const find = (needles) => sensors
+  const find = (needles, exclude = []) => sensors
     .filter((entity) => {
       const blob = `${entity.entity_id} ${entity.attributes?.friendly_name || ""}`.toLowerCase();
-      return needles.some((needle) => blob.includes(needle));
+      return needles.some((needle) => blob.includes(needle)) && !exclude.some((word) => blob.includes(word));
     })
     .sort((a, b) => score(b) - score(a))[0]?.entity_id || "";
   return {
@@ -188,6 +208,26 @@ function mideaSensors(hass) {
     compressor: find(["compressor_power", "compressor power"]),
     totalEnergy: find(["total_energy_consumption", "total energy consumption"]),
     currentEnergy: find(["current_energy_consumption", "current energy consumption"]),
+    outdoorTemp: find(["outdoor_temperature", "outdoor temperature"]),
+    outdoorAmbient: find(["outdoor_ambient_temperature", "outdoor ambient temperature"]),
+    indoorTemp: find(["indoor_temperature", "indoor temperature"]),
+    indoorAmbient: find(["indoor_ambient_temperature", "indoor ambient temperature"]),
+    indoorCoil: find(["indoor_coil_temperature", "indoor coil temperature"]),
+    outdoorCoil: find(["outdoor_coil_temperature", "outdoor coil temperature"]),
+    dischargePipe: find(["discharge_pipe_temperature", "discharge pipe temperature"]),
+    compressorCurrent: find(["compressor_current", "compressor current"], ["runtime", "hours"]),
+    compressorFrequency: find(["compressor_frequency", "compressor frequency"], ["target"]),
+    targetCompressorFrequency: find(["target_compressor_frequency", "target compressor frequency"]),
+    compressorVoltage: find(["compressor_voltage", "compressor voltage"]),
+    pmv: find(["pmv"]),
+    errorCode: find(["error_code", "error code"]),
+    compressorHours: find(["compressor_cumulative_hours", "compressor cumulative hours", "cumulative compressor runtime"]),
+    compressorRuntime: find(["compressor_current_runtime", "compressor current runtime", "current compressor runtime"]),
+    indoorFan: find(["indoor_fan_speed", "indoor fan speed"], ["target"]),
+    targetIndoorFan: find(["target_indoor_fan_speed", "target indoor fan speed"]),
+    outdoorFan: find(["outdoor_fan_actual_speed", "outdoor fan actual speed", "outdoor_fan_speed", "outdoor fan speed"], ["target"]),
+    targetOutdoorFan: find(["outdoor_fan_target_speed", "outdoor fan target speed"]),
+    indoorHumidity: find(["indoor_humidity", "indoor humidity"]),
   };
 }
 
@@ -207,11 +247,11 @@ class ZeePage extends HTMLElement {
   more(id) {
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
   }
-  shell(title, eyebrow, body, image, thumb, titleHtml) {
+  shell(title, eyebrow, body, image, thumb, titleHtml, headerAside) {
     const banner = image ? `<div class="banner" style="--banner:url('${esc(image)}')"></div>` : "";
     const thumbImg = thumb ? `<img class="device-thumb" src="${esc(thumb)}" alt="">` : "";
     const heading = titleHtml || `<h2>${esc(title)}</h2>`;
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><section class="panel">${banner}<div class="head"><div><div class="eyebrow">${esc(eyebrow)}</div>${heading}</div>${thumbImg}</div>${body}</section>`;
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><section class="panel">${banner}<div class="head"><div><div class="eyebrow">${esc(eyebrow)}</div>${heading}</div>${headerAside || ""}${thumbImg}</div>${body}</section>`;
   }
 }
 
@@ -381,7 +421,14 @@ class ZeeLive extends ZeePage {
       <section class="psec"><h3>Appliances</h3><div class="appliances">${appliances}</div></section>
     </div>`;
     const stamp = this.updatedAt();
-    this.shell("", "House", body, undefined, undefined, `<h3 title="${esc(stamp.full)}">${esc(stamp.label)}</h3>`);
+    const firstAvailable = (ids) => ids.find((id) => id && stateOf(h, id));
+    const outdoorId = firstAvailable([midea.outdoorTemp, midea.outdoorAmbient]);
+    const bedroomId = firstAvailable([midea.indoorTemp, midea.indoorAmbient]);
+    const tempLine = (label, id) => `<span${id ? ` title="${esc(label)} temperature from Midea AC"` : ""}>${id ? `${THERMO_ICON}${esc(label)} ${esc(reading(h, id, 1))}` : ""}</span>`;
+    const aside = outdoorId || bedroomId
+      ? `<div class="head-readings">${tempLine("Outdoor", outdoorId)}${tempLine("Bedroom", bedroomId)}</div>`
+      : "";
+    this.shell("", "House", body, undefined, undefined, `<h3 title="${esc(stamp.full)}">${esc(stamp.label)}</h3>`, aside);
     this.shadowRoot.querySelectorAll("[data-id]").forEach((button) => {
       const id = button.dataset.id;
       const strong = button.querySelector("strong");
@@ -536,6 +583,29 @@ class ZeeAppliances extends ZeePage {
   modes(modes, active, kind, off) {
     return `<div class="modes">${modes.map((mode) => `<button class="mode${mode === active ? " on" : ""}" type="button" data-${kind}="${esc(mode)}"${off ? " disabled" : ""}>${esc(labelOf(mode))}</button>`).join("")}</div>`;
   }
+  mideaIcon(kind) {
+    const paths = {
+      power: "M13 2 4 14h7l-1 8 10-13h-7z",
+      energy: "M12 6v6l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+      compressor: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3M12 19v3M4.9 4.9 7 7m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1",
+      thermo: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0ZM12 9v7",
+      indoor: "M3 11 12 4l9 7v9h-6v-6H9v6H3Z",
+      coil: "M12 2v20M4 6l16 12M20 6 4 18",
+      pipe: "M12 3c2 3 4 5 4 8a4 4 0 0 1-8 0c0-1 .5-2 1-3 0 2 1 3 2 3 0-3 0-5 1-8Z",
+      gauge: "M4 14a8 8 0 1 1 16 0M12 14l4-4",
+      wave: "M3 12h4l2-7 4 14 2-7h6",
+      volt: "M9 2v6M15 2v6M7 8h10v3a5 5 0 0 1-10 0zM12 16v6",
+      pmv: "M4 6h8m4 0h4M4 12h3m4 0h9M4 18h10m4 0h2",
+      fan: "M12 12c2-4 6-4 6 0s-4 4-6 0Zm0 0c4 2 4 6 0 6s-4-4 0-6Zm0 0c-4 2-6-2-2-4s4 2 2 4Zm0 0c-2 4-6 2-4-2s6-2 4 2Z",
+      error: "M12 3 2 21h20ZM12 9v5M12 17h.01",
+      clock: "M12 6v6l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+    };
+    return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[kind] || paths.gauge}"/></svg>`;
+  }
+  mideaTile(label, icon, id, digits) {
+    if (!id || !stateOf(this._hass, id)) return "";
+    return `<button class="midea-metric" type="button" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">${this.mideaIcon(icon)}<strong>${esc(reading(this._hass, id, digits))}</strong></button>`;
+  }
   render() {
     if (!this._hass) return;
     const h = this._hass;
@@ -562,12 +632,38 @@ class ZeeAppliances extends ZeePage {
     const plugOff = dead(plug);
     const plugOn = plug?.state === "on";
     const midea = mideaSensors(h);
-    const mideaFacts = [
-      ["Realtime power", midea.realtime, 0],
-      ["Compressor power", midea.compressor, 0],
-      ["Total energy", midea.totalEnergy, 2],
-      ["Current energy", midea.currentEnergy, 2],
-    ].filter(([, id]) => id);
+    const acHumN = acOff ? NaN : Number(acAttrs.current_humidity);
+    const acHum = Number.isFinite(acHumN) ? `${Math.round(acHumN)}%` : (midea.indoorHumidity && stateOf(h, midea.indoorHumidity) ? reading(h, midea.indoorHumidity, 0) : "");
+    const outdoorId = [midea.outdoorTemp, midea.outdoorAmbient].find((id) => id && stateOf(h, id));
+    const tiles = (items) => items.map(([label, icon, id, digits]) => this.mideaTile(label, icon, id, digits)).join("");
+    const energyTiles = tiles([
+      ["Realtime power", "power", midea.realtime, 0],
+      ["Compressor power", "compressor", midea.compressor, 0],
+      ["Current energy", "energy", midea.currentEnergy, 2],
+      ["Total energy", "energy", midea.totalEnergy, 2],
+    ]);
+    const tempTiles = tiles([
+      ["Outdoor temperature", "thermo", outdoorId, 1],
+      ["Indoor coil temperature", "coil", midea.indoorCoil, 1],
+      ["Discharge pipe temperature", "pipe", midea.dischargePipe, 1],
+      ["Outdoor coil temperature", "coil", midea.outdoorCoil, 1],
+    ]);
+    const compressorTiles = tiles([
+      ["Compressor frequency", "gauge", midea.compressorFrequency, 0],
+      ["Target compressor frequency", "gauge", midea.targetCompressorFrequency, 0],
+      ["Compressor current", "wave", midea.compressorCurrent, 2],
+      ["Compressor voltage", "volt", midea.compressorVoltage, 0],
+      ["PMV", "pmv", midea.pmv, 1],
+    ]);
+    const diagnosticTiles = tiles([
+      ["Error code", "error", midea.errorCode, 0],
+      ["Compressor cumulative runtime", "clock", midea.compressorHours, 0],
+      ["Current compressor runtime", "clock", midea.compressorRuntime, 0],
+      ["Indoor fan speed", "fan", midea.indoorFan, 0],
+      ["Target indoor fan speed", "fan", midea.targetIndoorFan, 0],
+      ["Outdoor fan actual speed", "fan", midea.outdoorFan, 0],
+      ["Outdoor fan target speed", "fan", midea.targetOutdoorFan, 0],
+    ]);
     this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="stack">
       ${this.panel("Kitchen", "Refrigerator", `
         <div class="hero">
@@ -576,12 +672,17 @@ class ZeeAppliances extends ZeePage {
         </div>
         <div class="meta">Mode ${esc(mode ? mode.state : "—")}</div>`, "/local/zee-energy-card/images/devices/haier_538_iot_refrigereator.png")}
       ${this.panel("Climate", "Midea AC", `
-        <div class="row"><div><div class="kicker">${esc(ac?.attributes?.friendly_name || "Midea AC")}</div><div class="temp">${acOff || !Number.isFinite(acNow) ? "—" : acNow.toFixed(1) + "°C"}</div><div class="meta">${acOff ? "Unavailable" : esc(labelOf(ac.state))}</div></div><span class="chip${acOff ? " warn" : ""}">${acOff ? "Unavailable" : "Live"}</span></div>
+        <div class="row"><div><div class="kicker">${esc(ac?.attributes?.friendly_name || "Midea AC")}</div><div class="temp">${acOff || !Number.isFinite(acNow) ? "—" : acNow.toFixed(1) + "°C"}</div><div class="meta">${acOff ? "Unavailable" : esc(labelOf(ac.state))}${!acOff && acHum ? ` · ${esc(acHum)} humidity` : ""}</div></div><span class="chip${acOff ? " warn" : ""}">${acOff ? "Unavailable" : "Live"}</span></div>
         <div class="row"><div><div class="kicker">Power</div><div class="meta">${acOff ? "Unavailable" : ac.state === "off" ? "Off" : "On"}</div></div><button class="toggle${!acOff && ac.state !== "off" ? " on" : ""}" id="ac-power" type="button"${acOff ? " disabled" : ""}>${acOff ? "Unavailable" : ac.state === "off" ? "Turn on" : "Turn off"}</button></div>
         <div class="stepper"><button class="step" type="button" data-ac-step="-0.5"${acOff ? " disabled" : ""}>−</button><div><div class="kicker">Target</div><div class="target">${Number.isFinite(acTarget) ? acTarget.toFixed(1) + "°C" : "—"}</div></div><button class="step" type="button" data-ac-step="0.5"${acOff ? " disabled" : ""}>+</button></div>
         ${this.modes(acModes, acOff ? "" : ac.state, "ac-mode", acOff)}
         ${fans.length ? `<div class="group">Fan</div>${this.modes(fans, acAttrs.fan_mode, "ac-fan", acOff)}` : ""}
-        ${mideaFacts.length ? `<div class="facts" style="margin-top:12px">${mideaFacts.map(([label, id, digits]) => `<button class="fact" data-id="${esc(id)}" type="button"><small>${esc(label)}</small><strong>${esc(reading(h, id, digits))}</strong></button>`).join("")}</div>` : ""}`, "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}
+        ${energyTiles || tempTiles || compressorTiles ? `<div class="midea-areas">
+          ${energyTiles ? `<section class="midea-area"><h3>Energy</h3><div class="midea-grid">${energyTiles}</div></section>` : ""}
+          ${tempTiles ? `<section class="midea-area"><h3>Temperatures</h3><div class="midea-grid">${tempTiles}</div></section>` : ""}
+          ${compressorTiles ? `<section class="midea-area"><h3>Compressor</h3><div class="midea-grid">${compressorTiles}</div></section>` : ""}
+        </div>` : ""}
+        ${diagnosticTiles ? `<details class="midea-diag"><summary>Diagnostics</summary><div class="midea-grid">${diagnosticTiles}</div></details>` : ""}`, "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}
       ${this.panel("Water", "Water heater", `
         <div class="row"><div><div class="kicker">Current</div><div class="temp">${heatOff ? "—" : esc(heatNow === null ? reading(h, "sensor.151732606824523_current_temperature", 1) : heatNow.toFixed(1) + "°C")}</div><div class="meta">${heatOff ? "Unavailable" : esc(labelOf(heatActive))}${heating?.state === "on" ? " · Heating" : ""}</div></div><span class="chip${heatOff ? " warn" : ""}">${heatOff ? "Unavailable" : "Live"}</span></div>
         <div class="row"><div><div class="kicker">Power</div><div class="meta">${heatOff ? "Unavailable" : heater.state === "off" ? "Off" : "On"}</div></div><button class="toggle${!heatOff && heater.state !== "off" ? " on" : ""}" id="wh-power" type="button"${heatOff ? " disabled" : ""}>${heatOff ? "Unavailable" : heater.state === "off" ? "Turn on" : "Turn off"}</button></div>

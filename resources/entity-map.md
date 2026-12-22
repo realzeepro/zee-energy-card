@@ -68,7 +68,8 @@ Mapped from the existing Zee skycard configuration. Cards read these entity IDs 
 | Fridge / freezer | `sensor.zee_refrigerator_*`, `binary_sensor.zee_refrigerator_*_door` |
 | Water heater | `water_heater.151732606824523_water_heater` and `sensor.151732606824523_*`; alert after 60+ minutes on/heating. |
 | AC plug | `switch.ac_smart_plug_socket_1`, `sensor.ac_smart_plug_power`, `sensor.ac_smart_plug_voltage`, `sensor.ac_smart_plug_current` |
-| Midea AC | `climate.midea_breezeless_e` plus `midea_ac_lan` sensors: realtime power, compressor power, total energy consumption, current energy consumption, compressor frequency/current/power and temperature diagnostics |
+| Midea AC | `climate.midea_breezeless_e` plus `midea_ac_lan` sensors: realtime/compressor power, total/current energy, outdoor/indoor/coil/pipe temperatures, compressor frequency/current/voltage, PMV, error code, runtime and fan speeds |
+| Home temperatures | Midea `outdoor_temperature` (fallback `outdoor_ambient_temperature`) for **Outdoor**; Midea `indoor_temperature` (fallback `indoor_ambient_temperature`) for **Bedroom** |
 | Host CPU / memory / uptime / temps / ethernet | `sensor.localhost_*` |
 | ZimaOS HDD size / used / free / usage | `sensor.localhost_etc_hostname_disk_size`, `_used`, `_free`, `_usage` |
 | Media HDD size / used / free / usage | `sensor.localhost_media_hdd_disk_size`, `_used`, `_free`, `_usage` |
