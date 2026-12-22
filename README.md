@@ -54,7 +54,7 @@ Dashboard URL path: `dashboard-zee`.
    All dashboard assets now live under this single folder. The previous `/config/www/custom-cards/`, `/config/www/myhome-dashboard-banners/`, and `/config/www/myhome-scene-v1/` locations are no longer used.
 4. Add a Lovelace resource (Settings → Dashboards → Resources):
 
-   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=65` as a JavaScript module.
+   `/local/zee-energy-card/custom-cards/zee-energy-card.js?v=66` as a JavaScript module.
 
    No additional Lovelace module resources are required; `resources/resources.json` lists only this local card.
 5. Create a dashboard with URL `dashboard-zee`, take control, and paste `dashboard/zee-energy-dashboard.yaml` into the raw configuration editor.
@@ -87,7 +87,7 @@ The first card on the Appliances page shows a full day of activity for the Midea
 - Hover, focus or tap a coloured segment for its device, state, start/end time and duration.
 - Rows include device icons, metric pills and a stronger current-time marker.
 - The time axis shows `Now - HH:MM` for today, aligned with the vertical current-time line.
-- Midea AC and water heater rows show a `Last 25.0°C` pill using the latest valid temperature; it stays on the last value if the device becomes unavailable.
+- Midea AC and water heater rows show the last valid temperature with its time, for example `16:19 25.0°C`; it stays on the last value and time if the device becomes unavailable.
 - AC energy is integrated from Midea Realtime Power; Total Energy Consumption is used as a fallback.
 - AC energy uses Midea Total Energy Consumption when available, with power integration as fallback.
 - **Door open** is an interaction, not proof of compressor use.

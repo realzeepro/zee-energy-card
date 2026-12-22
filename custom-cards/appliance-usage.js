@@ -464,25 +464,33 @@ class ZeeApplianceUsage extends HTMLElement {
   }
 
   lastFromHistory(id) {
-    let value = null;
+    let result = null;
     for (const point of this.tempHistory?.[id] || []) {
-      const n = Number(pointState(point));
-      if (Number.isFinite(n)) value = n;
+      const value = Number(pointState(point));
+      if (!Number.isFinite(value)) continue;
+      const time = pointTime(point);
+      result = { value, time: Number.isFinite(time) ? time : null };
     }
-    return value;
+    return result;
   }
 
   currentTemp(id) {
     if (!id) return null;
     const state = stateOf(this._hass, id);
     if (state) {
-      const n = Number(state.state);
-      if (Number.isFinite(n)) return n;
+      const value = Number(state.state);
+      if (Number.isFinite(value)) {
+        const time = Date.parse(state.last_updated || state.last_changed || "");
+        return { value, time: Number.isFinite(time) ? time : Date.now() };
+      }
     }
     if (this.acId && (id === this.acTempId || id === this.acId)) {
       const ac = stateOf(this._hass, this.acId);
-      const n = Number(ac?.attributes?.current_temperature);
-      if (Number.isFinite(n)) return n;
+      const value = Number(ac?.attributes?.current_temperature);
+      if (Number.isFinite(value)) {
+        const time = Date.parse(ac.last_updated || ac.last_changed || "");
+        return { value, time: Number.isFinite(time) ? time : Date.now() };
+      }
     }
     return null;
   }
@@ -490,9 +498,9 @@ class ZeeApplianceUsage extends HTMLElement {
   lastTemp(id) {
     if (!id) return null;
     const now = this.currentTemp(id);
-    if (now !== null) this.lastTemps[id] = now;
+    if (now) this.lastTemps[id] = now;
     const previous = this.lastTemps[id] ?? this.lastFromHistory(id);
-    if (previous !== null && previous !== undefined) {
+    if (previous && Number.isFinite(previous.value)) {
       this.lastTemps[id] = previous;
       return previous;
     }
@@ -600,6 +608,18 @@ class ZeeApplianceUsage extends HTMLElement {
     }).join("");
   }
 
+  tempTimeLabel(ms) {
+    if (!Number.isFinite(ms)) return "";
+    const { start, end } = this.window || {};
+    if (Number.isFinite(start) && Number.isFinite(end) && ms >= start && ms < end) return fmtClock(ms);
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+  }
+
+  tempTimeTitle(ms) {
+    if (!Number.isFinite(ms)) return "";
+    return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+  }
+
   rowStatsHtml(row) {
     if (row.kind === "door") {
       return `<span class="stat door"><i></i>Door ${fmtDur(this.total(row.door))}</span><span class="stat">${row.door.length ? `${row.door.length} open${row.door.length === 1 ? "" : "s"}` : "no opens"}</span>`;
@@ -608,7 +628,11 @@ class ZeeApplianceUsage extends HTMLElement {
     if (row.on.length) bits.push(`<span class="stat on"><i></i>On ${fmtDur(this.total(row.on))}</span>`);
     if (row.active.length) bits.push(`<span class="stat active"><i></i>${esc(row.activeLabel)} ${fmtDur(this.total(row.active))}</span>`);
     if (row.kwh !== null) bits.push(`<span class="stat">${esc(row.kwh.toFixed(2))} kWh</span>`);
-    if (row.lastTemp !== null && row.lastTemp !== undefined) bits.push(`<span class="stat temp"><i></i>Last ${esc(Number(row.lastTemp).toFixed(1))}°C</span>`);
+    if (row.lastTemp && Number.isFinite(row.lastTemp.value)) {
+      const time = row.lastTemp.time ? this.tempTimeLabel(row.lastTemp.time) : "";
+      const title = row.lastTemp.time ? `Last achieved temperature at ${this.tempTimeTitle(row.lastTemp.time)}` : "Last achieved temperature";
+      bits.push(`<span class="stat temp" title="${esc(title)}"><i></i>${time ? `${esc(time)} ` : ""}${esc(Number(row.lastTemp.value).toFixed(1))}°C</span>`);
+    }
     return bits.length ? bits.join("") : `<span class="stat">No activity</span>`;
   }
 
