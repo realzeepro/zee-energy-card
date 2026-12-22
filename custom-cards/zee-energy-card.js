@@ -38,19 +38,22 @@ h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .facts.compact{gap:6px}
 .midea-areas{display:grid;gap:10px;margin-top:14px}
-.midea-area{padding:10px;border-radius:15px;background:color-mix(in srgb,var(--base) 74%,transparent);border:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
-.midea-area>h3{margin:0 0 8px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:750}
-.midea-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.midea-area{padding:11px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 7%,var(--base)),color-mix(in srgb,var(--base) 45%,transparent));border:1px solid color-mix(in srgb,var(--accent) 18%,transparent);box-shadow:inset 0 1px 0 #ffffff08}
+.midea-area>h3{display:flex;align-items:center;gap:6px;margin:0 0 9px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:750}
+.midea-area>h3:before{content:'';width:4px;height:4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.midea-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 @media(min-width:600px){.midea-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.midea-metric{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;padding:7px 4px;border-radius:12px;background:color-mix(in srgb,var(--accent) 5%,transparent);border:1px solid #ffffff0b;text-align:center}
-.midea-metric svg{width:18px;height:18px;fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.midea-metric strong{font-size:11px;line-height:1.15;font-weight:650;white-space:nowrap}
-.midea-diag{margin-top:10px;padding:0 10px;border-radius:15px;background:color-mix(in srgb,var(--base) 74%,transparent);border:1px solid #ffffff0b}
-.midea-diag summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;cursor:pointer;list-style:none;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:750}
+.midea-metric{display:flex;align-items:center;gap:8px;min-height:48px;padding:7px 9px;border-radius:12px;background:color-mix(in srgb,var(--base) 72%,transparent);border:1px solid #ffffff0b;text-align:left;transition:border-color .15s,background .15s}
+.midea-metric:hover{border-color:color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.midea-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent) 18%,transparent)}
+.midea-icon svg{width:17px;height:17px;fill:none;stroke:var(--accent);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.midea-metric strong{font-size:12px;line-height:1.15;font-weight:680;letter-spacing:-.15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.midea-diag{margin-top:10px;padding:0 11px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 6%,var(--base)),color-mix(in srgb,var(--base) 45%,transparent));border:1px solid color-mix(in srgb,var(--accent) 16%,transparent)}
+.midea-diag summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 0;cursor:pointer;list-style:none;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:750}
 .midea-diag summary::-webkit-details-marker{display:none}
 .midea-diag summary:after{content:'+';font-size:15px;line-height:1;color:var(--accent)}
 .midea-diag[open] summary:after{content:'−'}
-.midea-diag .midea-grid{padding-bottom:10px}
+.midea-diag .midea-grid{padding-bottom:11px}
 .facts.compact .fact{min-height:64px;padding:9px 8px}
 .facts.compact .fact small{font-size:9px;margin-bottom:4px}
 .facts.compact .fact strong{font-size:15px}
@@ -83,6 +86,9 @@ h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .hero button,.wide{width:100%;text-align:left;border-radius:18px;padding:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 10%,var(--base)),transparent);border:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
 .kicker{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:750}
 .temp{font-size:32px;font-weight:680;letter-spacing:-1px;margin:6px 0 2px}
+.midea-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:2px 0 4px}
+.midea-top .temp{font-size:32px;line-height:1;margin:0}
+.midea-humidity{align-self:flex-end;padding-bottom:3px;font-size:11px;font-weight:650;color:var(--muted);white-space:nowrap}
 .meta{font-size:11px;color:var(--muted)}
 .chip{display:inline-block;margin-top:8px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:750;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
 .chip.warn{background:#e07a5f22;color:#e7a090}
@@ -91,8 +97,8 @@ h2{font-size:20px;font-weight:680;letter-spacing:-.4px}
 .toggle.on{background:color-mix(in srgb,var(--accent) 28%,transparent);color:var(--primary-text-color)}
 .toggle:disabled,.step:disabled,.mode:disabled{opacity:.35;cursor:default}
 .stack{display:flex;flex-direction:column;gap:12px}
-.modes{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.mode,.step{min-height:40px;border-radius:999px;padding:0 12px;font-size:12px;font-weight:750;background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
+.modes{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
+.mode,.step{display:inline-flex;align-items:center;justify-content:center;min-height:40px;border-radius:999px;padding:0 12px;font-size:12px;font-weight:750;background:color-mix(in srgb,var(--primary-text-color) 8%,transparent);text-align:center;text-transform:capitalize}
 .mode.on{background:color-mix(in srgb,var(--accent) 28%,transparent)}
 .step{width:42px;padding:0;border-radius:50%;font-size:20px}
 .stepper{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
@@ -604,10 +610,11 @@ class ZeeAppliances extends ZeePage {
   }
   mideaTile(label, icon, id, digits) {
     if (!id || !stateOf(this._hass, id)) return "";
-    return `<button class="midea-metric" type="button" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">${this.mideaIcon(icon)}<strong>${esc(reading(this._hass, id, digits))}</strong></button>`;
+    return `<button class="midea-metric" type="button" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}"><span class="midea-icon">${this.mideaIcon(icon)}</span><strong>${esc(reading(this._hass, id, digits))}</strong></button>`;
   }
   render() {
     if (!this._hass) return;
+    if (this._mideaDiagOpen === undefined) this._mideaDiagOpen = false;
     const h = this._hass;
     const door = (id) => { const s = stateOf(h, id); if (!s) return ["—", false]; return [s.state === "on" ? "Open" : "Closed", s.state === "on"]; };
     const [fridgeDoor, fridgeOpen] = door("binary_sensor.zee_refrigerator_fridge_door");
@@ -633,7 +640,7 @@ class ZeeAppliances extends ZeePage {
     const plugOn = plug?.state === "on";
     const midea = mideaSensors(h);
     const acHumN = acOff ? NaN : Number(acAttrs.current_humidity);
-    const acHum = Number.isFinite(acHumN) ? `${Math.round(acHumN)}%` : (midea.indoorHumidity && stateOf(h, midea.indoorHumidity) ? reading(h, midea.indoorHumidity, 0) : "");
+    const acHum = Number.isFinite(acHumN) ? `${Math.round(acHumN)}%` : (midea.indoorHumidity && stateOf(h, midea.indoorHumidity) ? reading(h, midea.indoorHumidity, 0).replace(/\s+%/g, "%") : "");
     const outdoorId = [midea.outdoorTemp, midea.outdoorAmbient].find((id) => id && stateOf(h, id));
     const tiles = (items) => items.map(([label, icon, id, digits]) => this.mideaTile(label, icon, id, digits)).join("");
     const energyTiles = tiles([
@@ -644,9 +651,9 @@ class ZeeAppliances extends ZeePage {
     ]);
     const tempTiles = tiles([
       ["Outdoor temperature", "thermo", outdoorId, 1],
+      ["Outdoor coil temperature", "coil", midea.outdoorCoil, 1],
       ["Indoor coil temperature", "coil", midea.indoorCoil, 1],
       ["Discharge pipe temperature", "pipe", midea.dischargePipe, 1],
-      ["Outdoor coil temperature", "coil", midea.outdoorCoil, 1],
     ]);
     const compressorTiles = tiles([
       ["Compressor frequency", "gauge", midea.compressorFrequency, 0],
@@ -672,7 +679,7 @@ class ZeeAppliances extends ZeePage {
         </div>
         <div class="meta">Mode ${esc(mode ? mode.state : "—")}</div>`, "/local/zee-energy-card/images/devices/haier_538_iot_refrigereator.png")}
       ${this.panel("Climate", "Midea AC", `
-        <div class="row"><div><div class="kicker">${esc(ac?.attributes?.friendly_name || "Midea AC")}</div><div class="temp">${acOff || !Number.isFinite(acNow) ? "—" : acNow.toFixed(1) + "°C"}</div><div class="meta">${acOff ? "Unavailable" : esc(labelOf(ac.state))}${!acOff && acHum ? ` · ${esc(acHum)} humidity` : ""}</div></div><span class="chip${acOff ? " warn" : ""}">${acOff ? "Unavailable" : "Live"}</span></div>
+        <div class="midea-top"><div class="temp">${acOff || !Number.isFinite(acNow) ? "—" : acNow.toFixed(1) + "°C"}</div><div class="midea-humidity">${acHum ? `${esc(acHum)} Humidity` : "—"}</div></div>
         <div class="row"><div><div class="kicker">Power</div><div class="meta">${acOff ? "Unavailable" : ac.state === "off" ? "Off" : "On"}</div></div><button class="toggle${!acOff && ac.state !== "off" ? " on" : ""}" id="ac-power" type="button"${acOff ? " disabled" : ""}>${acOff ? "Unavailable" : ac.state === "off" ? "Turn on" : "Turn off"}</button></div>
         <div class="stepper"><button class="step" type="button" data-ac-step="-0.5"${acOff ? " disabled" : ""}>−</button><div><div class="kicker">Target</div><div class="target">${Number.isFinite(acTarget) ? acTarget.toFixed(1) + "°C" : "—"}</div></div><button class="step" type="button" data-ac-step="0.5"${acOff ? " disabled" : ""}>+</button></div>
         ${this.modes(acModes, acOff ? "" : ac.state, "ac-mode", acOff)}
@@ -682,7 +689,7 @@ class ZeeAppliances extends ZeePage {
           ${tempTiles ? `<section class="midea-area"><h3>Temperatures</h3><div class="midea-grid">${tempTiles}</div></section>` : ""}
           ${compressorTiles ? `<section class="midea-area"><h3>Compressor</h3><div class="midea-grid">${compressorTiles}</div></section>` : ""}
         </div>` : ""}
-        ${diagnosticTiles ? `<details class="midea-diag"><summary>Diagnostics</summary><div class="midea-grid">${diagnosticTiles}</div></details>` : ""}`, "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}
+        ${diagnosticTiles ? `<details class="midea-diag"${this._mideaDiagOpen ? " open" : ""}><summary>Diagnostics</summary><div class="midea-grid">${diagnosticTiles}</div></details>` : ""}`, "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}
       ${this.panel("Water", "Water heater", `
         <div class="row"><div><div class="kicker">Current</div><div class="temp">${heatOff ? "—" : esc(heatNow === null ? reading(h, "sensor.151732606824523_current_temperature", 1) : heatNow.toFixed(1) + "°C")}</div><div class="meta">${heatOff ? "Unavailable" : esc(labelOf(heatActive))}${heating?.state === "on" ? " · Heating" : ""}</div></div><span class="chip${heatOff ? " warn" : ""}">${heatOff ? "Unavailable" : "Live"}</span></div>
         <div class="row"><div><div class="kicker">Power</div><div class="meta">${heatOff ? "Unavailable" : heater.state === "off" ? "Off" : "On"}</div></div><button class="toggle${!heatOff && heater.state !== "off" ? " on" : ""}" id="wh-power" type="button"${heatOff ? " disabled" : ""}>${heatOff ? "Unavailable" : heater.state === "off" ? "Turn on" : "Turn off"}</button></div>
@@ -726,6 +733,8 @@ class ZeeAppliances extends ZeePage {
     if (whPower) whPower.onclick = () => { if (heatOff) return; h.callService("water_heater", heater.state === "off" ? "turn_on" : "turn_off", { entity_id: WATER_HEATER }); };
     const toggle = this.shadowRoot.querySelector("#plug");
     if (toggle) toggle.onclick = () => { if (!plugOff) h.callService("switch", "toggle", { entity_id: "switch.ac_smart_plug_socket_1" }); };
+    const mideaDiag = this.shadowRoot.querySelector(".midea-diag");
+    if (mideaDiag) mideaDiag.addEventListener("toggle", () => { this._mideaDiagOpen = mideaDiag.open; });
   }
 }
 
