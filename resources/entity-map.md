@@ -68,6 +68,7 @@ Mapped from the existing Zee skycard configuration. Cards read these entity IDs 
 | Fridge / freezer | `sensor.zee_refrigerator_*`, `binary_sensor.zee_refrigerator_*_door` |
 | Water heater | `water_heater.151732606824523_water_heater` and `sensor.151732606824523_*`; alert after 60+ minutes on/heating. |
 | AC plug | `switch.ac_smart_plug_socket_1`, `sensor.ac_smart_plug_power`, `sensor.ac_smart_plug_voltage`, `sensor.ac_smart_plug_current` |
+| Midea AC | `climate.midea_breezeless_e` plus `midea_ac_lan` sensors: realtime power, compressor power, total energy consumption, current energy consumption, compressor frequency/current/power and temperature diagnostics |
 | Host CPU / memory / uptime / temps / ethernet | `sensor.localhost_*` |
 | ZimaOS HDD size / used / free / usage | `sensor.localhost_etc_hostname_disk_size`, `_used`, `_free`, `_usage` |
 | Media HDD size / used / free / usage | `sensor.localhost_media_hdd_disk_size`, `_used`, `_free`, `_usage` |
@@ -78,7 +79,8 @@ Mapped from the existing Zee skycard configuration. Cards read these entity IDs 
 
 | Data | Source |
 |---|---|
-| AC state / active use | Auto-detected `climate.*` plus `sensor.ac_smart_plug_power` (active above 25 W) |
+| AC state / active use | Auto-detected `climate.*`; Midea `realtime_power` above 25 W, fallback `compressor_power`, then `sensor.ac_smart_plug_power` |
+| AC energy | Midea `total_energy_consumption` statistics change; fallback to power integration |
 | Water heater state / active use | `water_heater.151732606824523_water_heater`, `binary_sensor.151732606824523_heating`, `sensor.151732606824523_heating_power` |
 | Fridge / freezer doors | `binary_sensor.zee_refrigerator_*_door` |
 | History | Recorder state history and 5-minute power statistics; previous days depend on `purge_keep_days` |

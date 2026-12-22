@@ -17,7 +17,7 @@ import "./house-weather.js?v=27";
 import "./house-weather-variant.js?v=12";
 import "./power-metrics.js?v=13";
 import "./solar-roi.js?v=13";
-import "./appliance-usage.js?v=3";
+import "./appliance-usage.js?v=4";
 const CSS = `
 :host{display:block;font-family:Nunito,ui-rounded,system-ui,sans-serif;color:var(--primary-text-color,#e9edf0);--muted:var(--secondary-text-color,#909a9e);--base:var(--card-background-color,#1b2025);--accent:var(--myhome-accent,#d5ab6c)}
 *{box-sizing:border-box}
@@ -166,6 +166,31 @@ function mideaAc(hass) {
   return climates[0] || null;
 }
 
+function mideaSensors(hass) {
+  const sensors = Object.values(hass?.states || {}).filter((entity) => entity.entity_id.startsWith("sensor."));
+  const score = (entity) => {
+    const blob = `${entity.entity_id} ${entity.attributes?.friendly_name || ""}`.toLowerCase();
+    let rank = 0;
+    if (blob.includes("midea")) rank += 4;
+    if (blob.includes("breezeless")) rank += 2;
+    if (/\bac\b|air.?cond/.test(blob)) rank += 1;
+    if (blob.includes("water")) rank -= 8;
+    return rank;
+  };
+  const find = (needles) => sensors
+    .filter((entity) => {
+      const blob = `${entity.entity_id} ${entity.attributes?.friendly_name || ""}`.toLowerCase();
+      return needles.some((needle) => blob.includes(needle));
+    })
+    .sort((a, b) => score(b) - score(a))[0]?.entity_id || "";
+  return {
+    realtime: find(["realtime_power", "realtime power"]),
+    compressor: find(["compressor_power", "compressor power"]),
+    totalEnergy: find(["total_energy_consumption", "total energy consumption"]),
+    currentEnergy: find(["current_energy_consumption", "current energy consumption"]),
+  };
+}
+
 const WATER_HEATER = "water_heater.151732606824523_water_heater";
 
 class ZeePage extends HTMLElement {
@@ -244,19 +269,27 @@ class ZeeLive extends ZeePage {
     const acOn = ac && !dead(ac);
     const acId = ac?.entity_id || "";
     const acToken = acOn ? acId.split(".")[1] : "";
-    const acSensor = (word) => {
+    const acSensor = (words, allowEnergy = false) => {
       if (!acOn) return "";
+      const needles = Array.isArray(words) ? words : [words];
       const named = (ac.attributes?.friendly_name || "").toLowerCase();
       const hit = sensorMatch(h, (id, name) => {
         if (id.includes("temperature") || name.includes("temperature") || id.includes("_temp")) return false;
+        if (!allowEnergy && (id.includes("energy") || name.includes("energy"))) return false;
         const related = id.includes("midea") || name.includes("midea") || (acToken && id.includes(acToken)) || (named && name.includes(named));
-        return related && (id.includes(word) || name.includes(word));
+        return related && needles.some((word) => id.includes(word) || name.includes(word));
       });
       return hit && !dead(hit) ? hit.entity_id : "";
     };
-    const acPower = acSensor("power");
+    const midea = mideaSensors(h);
+    const mideaVal = (id) => (acOn && id && !dead(stateOf(h, id)) ? id : "");
+    const acRealtime = mideaVal(midea.realtime);
+    const acCompressor = mideaVal(midea.compressor);
+    const acPower = acRealtime || acCompressor || acSensor("power");
     const acCurrent = acSensor("current");
     const acVoltage = acSensor("voltage");
+    const acTotalEnergy = mideaVal(midea.totalEnergy);
+    const acCurrentEnergy = mideaVal(midea.currentEnergy);
     const heater = rawState(h, WATER_HEATER);
     const heatOn = heater && !dead(heater);
     const heatMode = heatOn ? (heater.attributes?.operation_mode || heater.state) : "";
@@ -283,7 +316,10 @@ class ZeeLive extends ZeePage {
         plugFreq && !dead(plugFreq) ? ["Frequency", plugFreq.entity_id, 1] : null,
       ], true, "/local/zee-energy-card/images/devices/smart_plug.png"),
       acOn ? `<section class="pgroup">${this.psub("Midea AC", "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}${this.rows([
-        acPower ? ["Power", acPower, 0] : null,
+        acRealtime ? ["Realtime power", acRealtime, 0] : (acPower ? ["Power", acPower, 0] : null),
+        acCompressor ? ["Compressor power", acCompressor, 0] : null,
+        acTotalEnergy ? ["Total energy", acTotalEnergy, 2] : null,
+        acCurrentEnergy ? ["Current energy", acCurrentEnergy, 2] : null,
         acCurrent ? ["Current", acCurrent, 2] : null,
         acVoltage ? ["Voltage", acVoltage, 0] : null,
         ["Current temp", acId, "skip"],
@@ -525,6 +561,13 @@ class ZeeAppliances extends ZeePage {
     const plug = rawState(h, "switch.ac_smart_plug_socket_1");
     const plugOff = dead(plug);
     const plugOn = plug?.state === "on";
+    const midea = mideaSensors(h);
+    const mideaFacts = [
+      ["Realtime power", midea.realtime, 0],
+      ["Compressor power", midea.compressor, 0],
+      ["Total energy", midea.totalEnergy, 2],
+      ["Current energy", midea.currentEnergy, 2],
+    ].filter(([, id]) => id);
     this.shadowRoot.innerHTML = `<style>${CSS}</style><div class="stack">
       ${this.panel("Kitchen", "Refrigerator", `
         <div class="hero">
@@ -537,7 +580,8 @@ class ZeeAppliances extends ZeePage {
         <div class="row"><div><div class="kicker">Power</div><div class="meta">${acOff ? "Unavailable" : ac.state === "off" ? "Off" : "On"}</div></div><button class="toggle${!acOff && ac.state !== "off" ? " on" : ""}" id="ac-power" type="button"${acOff ? " disabled" : ""}>${acOff ? "Unavailable" : ac.state === "off" ? "Turn on" : "Turn off"}</button></div>
         <div class="stepper"><button class="step" type="button" data-ac-step="-0.5"${acOff ? " disabled" : ""}>−</button><div><div class="kicker">Target</div><div class="target">${Number.isFinite(acTarget) ? acTarget.toFixed(1) + "°C" : "—"}</div></div><button class="step" type="button" data-ac-step="0.5"${acOff ? " disabled" : ""}>+</button></div>
         ${this.modes(acModes, acOff ? "" : ac.state, "ac-mode", acOff)}
-        ${fans.length ? `<div class="group">Fan</div>${this.modes(fans, acAttrs.fan_mode, "ac-fan", acOff)}` : ""}`, "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}
+        ${fans.length ? `<div class="group">Fan</div>${this.modes(fans, acAttrs.fan_mode, "ac-fan", acOff)}` : ""}
+        ${mideaFacts.length ? `<div class="facts" style="margin-top:12px">${mideaFacts.map(([label, id, digits]) => `<button class="fact" data-id="${esc(id)}" type="button"><small>${esc(label)}</small><strong>${esc(reading(h, id, digits))}</strong></button>`).join("")}</div>` : ""}`, "/local/zee-energy-card/images/devices/midea_breezeless_e_ac.png")}
       ${this.panel("Water", "Water heater", `
         <div class="row"><div><div class="kicker">Current</div><div class="temp">${heatOff ? "—" : esc(heatNow === null ? reading(h, "sensor.151732606824523_current_temperature", 1) : heatNow.toFixed(1) + "°C")}</div><div class="meta">${heatOff ? "Unavailable" : esc(labelOf(heatActive))}${heating?.state === "on" ? " · Heating" : ""}</div></div><span class="chip${heatOff ? " warn" : ""}">${heatOff ? "Unavailable" : "Live"}</span></div>
         <div class="row"><div><div class="kicker">Power</div><div class="meta">${heatOff ? "Unavailable" : heater.state === "off" ? "Off" : "On"}</div></div><button class="toggle${!heatOff && heater.state !== "off" ? " on" : ""}" id="wh-power" type="button"${heatOff ? " disabled" : ""}>${heatOff ? "Unavailable" : heater.state === "off" ? "Turn on" : "Turn off"}</button></div>

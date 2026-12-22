@@ -66,6 +66,31 @@ function findMidea(hass) {
   return climates[0] || null;
 }
 
+function mideaSensors(hass) {
+  const sensors = Object.values(hass?.states || {}).filter((entity) => entity.entity_id.startsWith("sensor."));
+  const score = (entity) => {
+    const blob = `${entity.entity_id} ${entity.attributes?.friendly_name || ""}`.toLowerCase();
+    let rank = 0;
+    if (blob.includes("midea")) rank += 4;
+    if (blob.includes("breezeless")) rank += 2;
+    if (/\bac\b|air.?cond/.test(blob)) rank += 1;
+    if (blob.includes("water")) rank -= 8;
+    return rank;
+  };
+  const find = (needles) => sensors
+    .filter((entity) => {
+      const blob = `${entity.entity_id} ${entity.attributes?.friendly_name || ""}`.toLowerCase();
+      return needles.some((needle) => blob.includes(needle));
+    })
+    .sort((a, b) => score(b) - score(a))[0]?.entity_id || "";
+  return {
+    realtime: find(["realtime_power", "realtime power"]),
+    compressor: find(["compressor_power", "compressor power"]),
+    totalEnergy: find(["total_energy_consumption", "total energy consumption"]),
+    currentEnergy: find(["current_energy_consumption", "current energy consumption"]),
+  };
+}
+
 const CARD_CSS = `
 :host{display:block;color:var(--primary-text-color,#e7edf5);font-family:Nunito,ui-rounded,system-ui,sans-serif;--accent:var(--myhome-accent,#d5ab6c);--base:var(--card-background-color,#1b2430);--muted:var(--secondary-text-color,#9ca9b8);--good:#62d9b5;--warn:#f0b45a}
 *{box-sizing:border-box}
@@ -119,9 +144,12 @@ class ZeeApplianceUsage extends HTMLElement {
     this.window = null;
     this.history = {};
     this.power = {};
+    this.energyStats = {};
     this.rows = [];
     this.historyError = false;
     this.acId = null;
+    this.acPowerId = AC_POWER;
+    this.acEnergyId = null;
     this.powerCache = new Map();
     this.dayOffset = 0;
     this.seq = 0;
@@ -200,8 +228,12 @@ class ZeeApplianceUsage extends HTMLElement {
     const start = day.start;
     const end = day.dataEnd;
     const ac = findMidea(this._hass);
+    const midea = mideaSensors(this._hass);
     this.acId = ac?.entity_id || null;
+    this.acPowerId = midea.realtime || midea.compressor || (stateOf(this._hass, AC_POWER) ? AC_POWER : null);
+    this.acEnergyId = midea.totalEnergy || null;
     this.powerCache.clear();
+    this.energyStats = {};
     const stateIds = [
       this.acId,
       WATER_HEATER,
@@ -209,9 +241,10 @@ class ZeeApplianceUsage extends HTMLElement {
       FRIDGE_DOOR,
       FREEZER_DOOR,
     ].filter(Boolean);
-    const powerIds = [AC_POWER, WATER_POWER].filter((id) => stateOf(this._hass, id));
+    const powerIds = [this.acPowerId, WATER_POWER].filter((id) => id && stateOf(this._hass, id));
+    const energyIds = [this.acEnergyId].filter((id) => id && stateOf(this._hass, id));
     try {
-      const [history, statistics] = await Promise.all([
+      const [history, statistics, energyStatistics] = await Promise.all([
         this._hass.callWS({
           type: "history/history_during_period",
           start_time: new Date(start).toISOString(),
@@ -230,10 +263,21 @@ class ZeeApplianceUsage extends HTMLElement {
               types: ["mean", "max"],
             }).catch(() => ({}))
           : Promise.resolve({}),
+        energyIds.length
+          ? this._hass.callWS({
+              type: "recorder/statistics_during_period",
+              start_time: new Date(start).toISOString(),
+              end_time: new Date(end).toISOString(),
+              statistic_ids: energyIds,
+              period: "5minute",
+              types: ["change"],
+            }).catch(() => ({}))
+          : Promise.resolve({}),
       ]);
       if (seq !== this.seq) return;
       this.history = history || {};
       this.power = statistics || {};
+      this.energyStats = energyStatistics || {};
       const missing = powerIds.filter((id) => !Array.isArray(this.power[id]) || !this.power[id].length);
       if (missing.length) {
         try {
@@ -256,6 +300,7 @@ class ZeeApplianceUsage extends HTMLElement {
       if (seq !== this.seq) return;
       this.history = {};
       this.power = {};
+      this.energyStats = {};
       this.historyError = true;
     }
     this.window = day;
@@ -359,10 +404,25 @@ class ZeeApplianceUsage extends HTMLElement {
     return wh / 1000;
   }
 
+  energyChange(id) {
+    if (!id) return null;
+    const unit = String(stateOf(this._hass, id)?.attributes?.unit_of_measurement || "kWh").toLowerCase();
+    const scale = unit === "wh" ? 0.001 : unit === "mwh" ? 1000 : 1;
+    let total = 0;
+    let seen = false;
+    for (const row of this.energyStats?.[id] || []) {
+      const value = Number(row.change);
+      if (!Number.isFinite(value)) continue;
+      total += value;
+      seen = true;
+    }
+    return seen ? total * scale : null;
+  }
+
   buildRows() {
     const { start, dataEnd: end } = this.window;
     const acOn = this.intervals(this.history[this.acId], start, end, (s) => !OFF.has(s.toLowerCase()));
-    const acActive = this.powerIntervals(AC_POWER, AC_ACTIVE_W);
+    const acActive = this.powerIntervals(this.acPowerId, AC_ACTIVE_W);
     const whOn = this.intervals(this.history[WATER_HEATER], start, end, (s) => !OFF.has(s.toLowerCase()));
     const heating = this.intervals(this.history[WATER_HEATING], start, end, (s) => s === "on");
     const whPower = this.powerIntervals(WATER_POWER, WATER_ACTIVE_W);
@@ -375,8 +435,8 @@ class ZeeApplianceUsage extends HTMLElement {
         on: acOn,
         active: acActive,
         activeLabel: "Active",
-        kwh: this.energy(AC_POWER),
-        power: AC_POWER,
+        kwh: this.energyChange(this.acEnergyId) ?? this.energy(this.acPowerId),
+        power: this.acPowerId,
       },
       {
         name: "Water heater",
@@ -402,7 +462,9 @@ class ZeeApplianceUsage extends HTMLElement {
   chipsHtml() {
     const chips = [];
     const ac = stateOf(this._hass, this.acId);
-    const acPower = powerNow(this._hass, AC_POWER);
+    const acPowerId = this.acPowerId || AC_POWER;
+    const acPower = powerNow(this._hass, acPowerId);
+    const directAcPower = !!this.acPowerId && this.acPowerId !== AC_POWER;
     const heater = stateOf(this._hass, WATER_HEATER);
     const heating = stateOf(this._hass, WATER_HEATING);
     const heaterPower = powerNow(this._hass, WATER_POWER);
@@ -410,7 +472,7 @@ class ZeeApplianceUsage extends HTMLElement {
       if (acPower !== null && acPower >= AC_ACTIVE_W) chips.push(["active", `Midea AC · ${fmtPower(acPower)}`]);
       else chips.push(["idle", "Midea AC on · idle"]);
     } else if (acPower !== null && acPower >= AC_ACTIVE_W) {
-      chips.push(["active", `AC plug · ${fmtPower(acPower)}`]);
+      chips.push(["active", `${directAcPower ? "Midea AC" : "AC plug"} · ${fmtPower(acPower)}`]);
     }
     if (heating?.state === "on") chips.push(["active", `Water heater · heating${heaterPower !== null ? " " + fmtPower(heaterPower) : ""}`]);
     else if (heater && isOn(heater)) chips.push(["idle", "Water heater on · idle"]);
